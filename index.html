@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flows. Who's long, who's short on perp DEXes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #070908; --workbench: #0C0F0E; --recessed: #0A0D0C; --tile-fill: #151A18;
+    --tile-edge: rgba(255,255,255,.08); --hair: rgba(255,255,255,.07);
+    --text: #F7F9F8; --text-2: #C4D0CA; --muted: #869990; --dim: #596961;
+    --em: #2ED98F; --em-tint: rgba(46,217,143,.13); --em-line: rgba(46,217,143,.32);
+    --red: #E25C70; --red-ink: #EE8394; --red-tint: rgba(226,92,112,.14);
+    --peri: #8A9DD8; --peri-tint: rgba(138,157,216,.13); --gold: #D4B07A;
+    --long: #7394D6; --long-ink: #A3B6DE; --long-tint: rgba(115,148,214,.12); --long-line: rgba(115,148,214,.3);
+    --short: #CF9A66; --short-ink: #D9B590; --short-tint: rgba(207,154,102,.12);
+    --gain: #6BBF98; --loss: #D9828E; --teal: #7DBDB5; --violet: #A598D6; --violet-tint: rgba(165,152,214,.12);
+    --panel: #0C0F0E; --hover: #1A1F1D;
+    --stage-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 30px 60px -34px rgba(0,0,0,.85);
+    --wash: radial-gradient(64% 44% at 50% 0%, rgba(91,140,255,.07), transparent 72%);
+    --head: 'Outfit', 'Segoe UI', system-ui, sans-serif;
+    --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --r-sm: 12px; --r-md: 16px; --r-lg: 22px;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #F5F2EA; --workbench: #FCFBF7; --recessed: #EFECE3; --tile-fill: #EAE5D8;
+    --tile-edge: rgba(17,20,18,.10); --hair: rgba(17,20,18,.08);
+    --text: #111412; --text-2: #2C332F; --muted: #4B524D; --dim: #8A918B;
+    --em: #0B6342; --em-tint: rgba(11,99,66,.10); --em-line: rgba(11,99,66,.28);
+    --red: #9A2F1F; --red-ink: #9A2F1F; --red-tint: rgba(154,47,31,.09);
+    --peri: #3D4BC0; --peri-tint: rgba(61,75,192,.10); --gold: #7D4B00;
+    --long: #2E58D6; --long-ink: #2447B5; --long-tint: rgba(46,88,214,.10); --long-line: rgba(46,88,214,.30);
+    --short: #C66A12; --short-ink: #A4560B; --short-tint: rgba(198,106,18,.11);
+    --gain: #0B7A4B; --loss: #B42D3A; --teal: #0E7C72; --violet: #6B46D6; --violet-tint: rgba(107,70,214,.10);
+    --panel: #FCFBF7; --hover: #E2DDD0;
+    --stage-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 20px 40px -30px rgba(30,24,12,.35);
+    --wash: radial-gradient(64% 44% at 50% 0%, rgba(46,88,214,.05), transparent 72%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: var(--text); font-family: var(--body); background: var(--wash), var(--bg); background-repeat: no-repeat; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  a { color: inherit; }
+  .wrap { width: min(1240px, calc(100% - 40px)); margin: 0 auto; }
+  button { font: inherit; }
+
+  /* Header: the bartr.cards floating glass bar */
+  header.site-bar { position: relative; z-index: 18; min-height: 62px; margin: 10px 0 0; padding: 0 10px 0 17px; display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--tile-edge); border-radius: 16px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .wordmark { font-family: 'Space Grotesk', var(--head); font-weight: 700; letter-spacing: -0.02em; font-size: 22px; display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .wordmark .mark { width: 30px; height: 30px; border-radius: 9px; background: var(--tile-fill); display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--tile-edge); }
+  .wordmark .mark i { display: block; width: 4px; border-radius: 2px; margin: 0 1px; }
+  .wordmark .dot { color: var(--long); }
+  .pl { color: var(--text); } .gain { color: var(--gain); } .loss { color: var(--loss); } .earn { color: var(--teal); }
+  .topnav { display: flex; align-items: center; gap: 2px 18px; }
+  .topnav a { font-size: 14.5px; font-weight: 500; color: var(--muted); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
+  .topnav a:hover, .topnav a.on { color: var(--text); }
+  .icon-btn { width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+  .icon-btn:hover { background: var(--hover); color: var(--text); }
+
+  .hero { text-align: center; padding: 34px 0 6px; }
+  .pulse { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin: 26px 0 8px; text-align: left; }
+  .pbox { padding: 6px 0 4px; display: flex; flex-direction: column; min-width: 0; color: inherit; text-decoration: none; }
+  .pk { color: var(--muted); font-size: 12.5px; }
+  .pv { font-family: var(--head); font-size: 28px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; margin-top: 2px; }
+  .pd { color: var(--dim); font-size: 12px; margin-top: 1px; }
+  .pcols { display: flex; align-items: flex-end; gap: 6px; height: 64px; margin-top: 14px; }
+  .pcol { flex: 1; display: flex; flex-direction: column-reverse; border-radius: 5px 5px 2px 2px; overflow: hidden; min-height: 3px; transform-origin: bottom; animation: growy .7s cubic-bezier(.2,.75,.2,1) both; }
+  .pcol:nth-child(2) { animation-delay: .04s } .pcol:nth-child(3) { animation-delay: .08s } .pcol:nth-child(4) { animation-delay: .12s } .pcol:nth-child(5) { animation-delay: .16s } .pcol:nth-child(6) { animation-delay: .2s } .pcol:nth-child(7) { animation-delay: .24s }
+  .pcol { gap: 2px; background: none; } .pcol i { display: block; min-height: 0; border-radius: 2px; }
+  .pdays { display: flex; gap: 6px; margin-top: 5px; } .pdays span { flex: 1; text-align: center; font-size: 10.5px; color: var(--dim); }
+  .pleg b { color: var(--text-2); font-weight: 500; }
+  .lsch { position: relative; height: 64px; margin-top: 14px; padding-right: 34px; } .lsch svg { width: 100%; height: 100%; display: block; }
+  .lsch .ly { position: absolute; right: 0; transform: translateY(-50%); font-size: 10.5px; color: var(--dim); }
+  .lsch .ldot { position: absolute; right: 31px; width: 7px; height: 7px; border-radius: 50%; background: var(--long); transform: translateY(-50%); box-shadow: 0 0 0 3px rgba(115,148,214,.2); }
+  .lx { display: flex; justify-content: space-between; padding-right: 34px; margin-top: 4px; font-size: 10.5px; color: var(--dim); }
+  .lsplit { display: flex; gap: 2px; height: 5px; margin-top: 10px; } .lsplit i { border-radius: 3px; }
+  .pline { height: 64px; margin-top: 14px; } .pline svg { width: 100%; height: 100%; display: block; }
+  .pleg { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; color: var(--dim); font-size: 11px; }
+  .pleg i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+  .pmov { margin-top: 12px; display: grid; gap: 6px; }
+  .pmov > div { display: grid; grid-template-columns: 78px 1fr 64px; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
+  .pmov span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pmov b { text-align: right; font-weight: 500; }
+  .pdiv { position: relative; height: 6px; } .pdiv::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--hair); }
+  .pdiv i[style*="left"] { transform-origin: left; } .pdiv i[style*="right"] { transform-origin: right; }
+  .pdiv i { position: absolute; top: 0; bottom: 0; border-radius: 3px; animation: growx .7s cubic-bezier(.2,.75,.2,1) both; }
+  a.pbox:hover .pk { color: var(--text-2); }
+  @media (max-width: 760px) { .pulse { grid-template-columns: 1fr; gap: 18px; } }
+  .hero h1 { font-family: var(--head); font-weight: 600; font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.02em; margin: 0; line-height: 1.1; }
+  .sub { color: var(--text-2); font-size: 15px; margin: 8px auto 0; text-wrap: balance; }
+  .pillars { position: relative; display: inline-flex; gap: 2px; margin-top: 16px; padding: 4px; border-radius: 999px; background: var(--recessed); border: 1px solid var(--hair); max-width: 100%; overflow-x: auto; }
+  .pillar { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 13px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 14.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .pillar:hover { color: var(--text); }
+  .pillar.on { color: var(--text); background: var(--tile-fill); box-shadow: 0 0 0 1px var(--tile-edge), 0 6px 16px -8px rgba(0,0,0,.55); }
+  .pdot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .tchip { font-family: var(--head); font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--recessed); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--hair); }
+
+  .tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 22px 0 14px; }
+  .coins { display: flex; gap: 2px; overflow-x: auto; }
+  .coins button, .seg button { border: 0; background: none; color: var(--muted); padding: 6px 11px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 500; white-space: nowrap; }
+  .coins button:hover, .seg button:hover { color: var(--text); }
+  .coins button.on, .seg button.on { color: var(--text); background: var(--tile-fill); }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--recessed); border: 1px solid var(--hair); }
+  select { background: var(--recessed); color: var(--text); border: 1px solid var(--hair); border-radius: 12px; height: 38px; padding: 0 10px; font: inherit; font-size: 14px; }
+  select.on { border-color: var(--long-line); color: var(--text); }
+  small.dex { color: var(--dim); font-size: 11px; margin-left: 2px; }
+
+  h2 { font-family: var(--head); font-weight: 500; font-size: 19px; margin: 28px 0 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .stat { background: var(--workbench); border-radius: var(--r-md); padding: 12px 14px; }
+  .stat span { color: var(--muted); font-size: 12.5px; }
+  .stat b { display: block; font-family: var(--head); font-weight: 600; font-size: 20px; margin-top: 2px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+  .stage { position: relative; border-radius: var(--r-lg); background: var(--workbench); border: 1px solid var(--tile-edge); box-shadow: var(--stage-shadow); overflow: hidden; }
+  .card { cursor: pointer; transition: border-color .15s ease; }
+  .card:hover { border-color: var(--long-line); }
+  .card .head { display: grid; grid-template-columns: 1fr 50%; gap: 10px; padding: 18px 18px 12px; }
+  .who { display: flex; gap: 12px; align-items: center; }
+  .ico { position: relative; overflow: hidden; }
+  .ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .nm { display: inline-flex; align-items: center; gap: 8px; }
+  .nm img, .nm .lgx { width: 20px; height: 20px; border-radius: 6px; flex: none; }
+  .nm .lgx { display: inline-grid; place-items: center; background: var(--tile-fill); box-shadow: inset 0 0 0 1px var(--tile-edge); font-size: 10px; font-weight: 700; }
+  .ico { width: 36px; height: 36px; flex: none; border-radius: 11px; background: var(--tile-fill); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 15px; box-shadow: inset 0 0 0 1px var(--tile-edge); }
+  .name { font-family: var(--head); font-weight: 500; font-size: 17px; line-height: 1.2; }
+  .site { color: var(--muted); font-size: 13px; }
+  .tag { display: inline-flex; gap: 4px; margin: 12px 0 4px; padding: 2px 9px; border-radius: 999px; font-family: var(--head); font-size: 13px; font-weight: 600; }
+  .tag.up { color: var(--long-ink); background: var(--long-tint); }
+  .tag.down { color: var(--short-ink); background: var(--short-tint); }
+  .tag.flat { color: var(--text-2); background: var(--tile-fill); }
+  .meta { color: var(--muted); font-size: 13.5px; }
+  .tail { padding: 0 18px 14px; color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .foot + .tail { margin-top: -6px; }
+  .scap { color: var(--dim); font-size: 11px; text-align: right; margin-top: 2px; }
+  .spark { width: 100%; height: 88px; display: block; }
+  .lsbar { height: 4px; display: flex; gap: 2px; margin: 0 18px; }
+  .lsbar i { display: block; height: 100%; border-radius: 2px; }
+  .nums { display: flex; justify-content: space-between; padding: 12px 18px 4px; }
+  .nums b { font-family: var(--head); font-weight: 600; font-size: 19px; display: block; line-height: 1.2; }
+  .nums span { font-size: 11px; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  .nums .r { text-align: right; }
+  .g { color: var(--long-ink); } .rd { color: var(--short-ink); }
+  .coinrows { padding: 8px 18px 4px; display: grid; gap: 7px; }
+  .crow { display: grid; grid-template-columns: 74px 1fr 46px 64px; gap: 10px; align-items: center; font-size: 13px; }
+  .crow .c { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crow .p { text-align: right; font-family: var(--head); font-weight: 600; }
+  .crow .v { text-align: right; color: var(--muted); }
+  .mini { display: flex; height: 6px; gap: 2px; }
+  .mini i { display: block; border-radius: 3px; }
+  .foot { display: flex; justify-content: space-between; gap: 10px; padding: 12px 18px 16px; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .foot > span { display: flex; flex-direction: column; gap: 1px; white-space: nowrap; }
+  .foot > span:last-child { text-align: right; }
+  .foot b { font-family: var(--head); font-weight: 600; font-size: 14px; color: var(--text-2); }
+
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 12px; text-align: right; white-space: nowrap; }
+  th { border-bottom: 1px solid var(--hair); }
+  tbody tr:hover td, tr:hover > td { background: var(--tile-fill); }
+  table .g, table .rd { color: var(--text); } table .earn { color: var(--text); }
+  tr:last-child td { border-bottom: 0; }
+  th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  th:first-child, td:first-child { text-align: left; }
+  td .sm { display: block; color: var(--muted); font-size: 11.5px; }
+  .cell { display: inline-block; font-family: var(--head); font-weight: 500; font-size: 13.5px; }
+  .cell.up { color: var(--long-ink); }
+  .cell.down { color: var(--short-ink); }
+  .cell.flat { color: var(--text-2); }
+  .addr { font-family: var(--head); color: var(--text-2); text-decoration: none; }
+  .addr:hover { color: var(--long-ink); }
+  .pos { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .pos span { font-size: 12px; padding: 1px 7px; border-radius: 999px; }
+
+  .cohort-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .cohort { padding: 16px 16px 14px; }
+  .cohort .nm { font-family: var(--head); font-weight: 500; font-size: 16px; }
+  .cohort .rg { color: var(--muted); font-size: 12.5px; }
+
+  .liq { display: flex; align-items: flex-end; gap: 2px; height: 180px; padding: 16px 16px 0; position: relative; }
+  .liq .b { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative; }
+  .liq .b i { display: block; border-radius: 3px 3px 0 0; min-height: 0; }
+  .liq .now { width: 2px; background: var(--text); opacity: .5; align-self: stretch; flex: none; }
+  .pnlgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+  .pnlcard { padding: 16px 16px 12px; }
+  .pnlcard .big { font-family: var(--head); font-size: 22px; font-weight: 600; margin: 8px 0 2px; }
+  .pnlcard .lbl { color: var(--muted); font-size: 12px; }
+  .pnlcard svg, .pxline svg { display: block; width: 100%; height: 70px; margin-top: 8px; }
+  .pxline { padding: 14px 16px 10px; }
+  .flip { font-size: 12px; color: var(--muted); }
+  td svg { display: block; width: 100%; height: 34px; min-width: 140px; }
+  .flip b { font-weight: 600; }
+  .moves-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .tabbar { position: sticky; top: 10px; z-index: 17; display: flex; justify-content: center; margin: 14px 0 6px; pointer-events: none; }
+  .tabbar .pillars { pointer-events: auto; margin: 0; background: color-mix(in srgb, var(--panel) 90%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 30px -18px rgba(0,0,0,.6); }
+  .pillar { transition: color .2s ease, background-color .25s ease, box-shadow .25s ease, transform .15s ease; }
+  .pillar:active { transform: scale(.97); }
+  .pillar.on .pdot { box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 0%, transparent); animation: dotpop .5s ease; }
+  .fng { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; margin-right: 14px; padding: 6px 14px 6px 12px; border-radius: 14px; background: var(--recessed); box-shadow: inset 0 0 0 1px var(--hair); white-space: nowrap; color: var(--text); }
+  .fng:hover { box-shadow: inset 0 0 0 1px var(--dim); }
+  .fng .fv { font-family: var(--head); font-weight: 600; font-size: 22px; line-height: 1; min-width: 22px; text-align: center; }
+  .fng .ft { display: grid; gap: 3px; }
+  .fng .ft small { font-size: 10.5px; color: var(--dim); line-height: 1; }
+  .fng .ft span { font-size: 13px; font-weight: 500; line-height: 1; }
+  .fng .fm { position: relative; display: flex; gap: 2px; width: 70px; height: 4px; margin-top: 4px; }
+  .fng .fm i { flex: 1; border-radius: 2px; opacity: .28; }
+  .fng .fm em { position: absolute; top: -3px; width: 3px; height: 10px; border-radius: 2px; background: var(--text); transform: translateX(-50%); box-shadow: 0 0 0 2px var(--recessed); }
+  .fng:empty { display: none; }
+  .fngpair { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 18px; } .fngpair .fngcard { margin: 0; }
+  @media (max-width: 760px) { .fngpair { grid-template-columns: 1fr; } }
+  .fngcard { display: grid; grid-template-columns: auto 1fr; gap: 6px 22px; align-items: center; padding: 18px; }
+  .fngcard .dial { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; position: relative; }
+  .fngcard .dial b { font-family: var(--head); font-size: 30px; font-weight: 700; }
+  .fngcard .dial::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--v) * 1%), var(--tile-fill) 0); -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%); mask: radial-gradient(circle, transparent 58%, #000 60%); animation: fade .8s ease both; }
+  .fngcard .past { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .srcs table { margin-top: 8px; font-size: 12.5px; } .srcs td { text-align: left; vertical-align: top; padding: 6px 14px 6px 0; color: var(--muted); white-space: normal; }
+  .srcs td:first-child { color: var(--text-2); } .srcs a { color: var(--long-ink, var(--text-2)); }
+  .fngfull { grid-column: 1 / -1; margin-top: 10px; }
+  .fnghead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .fleg { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+  .fleg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .fngplot { display: grid; grid-template-columns: 38px 1fr 30px; grid-template-rows: 280px 18px; }
+  .fngplot .ax { position: relative; font-size: 11px; color: var(--dim); }
+  .fngplot .ax span { position: absolute; transform: translateY(-50%); }
+  .fngplot .ax.l span { left: 0; } .fngplot .ax.r { text-align: right; }
+  .fngplot .pl { position: relative; }
+  .fngplot .pl svg { width: 100%; height: 100%; display: block; }
+  .fngplot .zl { position: absolute; right: 22px; transform: translateY(-50%); font-size: 11.5px; color: var(--dim); }
+  .fngplot .now { position: absolute; right: -14px; transform: translateY(-50%); font-style: normal; font-size: 11px; font-weight: 600; color: #111; border-radius: 5px; padding: 1px 5px; }
+  .fngplot .tip { position: absolute; top: 6px; width: 150px; background: var(--recessed); border: 1px solid var(--hair); border-radius: 10px; padding: 7px 10px; font-size: 12px; display: grid; gap: 2px; pointer-events: none; }
+  .fngplot .tip[hidden] { display: none; }
+  .fngplot .xax { grid-column: 2; position: relative; font-size: 11px; color: var(--dim); }
+  .fngplot .xax span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+  @media (max-width: 760px) { .fngplot { grid-template-rows: 200px 18px; } .fngplot .zl { display: none; } }
+  .fngcard .past b { color: var(--text); font-family: var(--head); }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-right: 6px; white-space: nowrap; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--gain); position: relative; }
+  .live i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--gain); animation: ping 2.4s cubic-bezier(0,0,.2,1) infinite; }
+  .live.stale i, .live.stale i::after { background: var(--gold); }
+
+  /* motion */
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes growx { from { transform: scaleX(0); } to { transform: none; } }
+  @keyframes growy { from { transform: scaleY(0); } to { transform: none; } }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes ping { 0% { transform: scale(1); opacity: .7; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+  @keyframes dotpop { 0% { transform: scale(.4); } 60% { transform: scale(1.5); } 100% { transform: none; } }
+  @keyframes sheetin { from { opacity: 0; transform: translateY(18px) scale(.98); } to { opacity: 1; transform: none; } }
+  .in { animation: rise .5s cubic-bezier(.2,.75,.2,1) both; animation-delay: calc(var(--i, 0) * 35ms); }
+  .in-row { animation: fade .45s ease both; animation-delay: calc(var(--i, 0) * 18ms); }
+  .lsbar i, .mini i { animation: growx .7s cubic-bezier(.2,.75,.2,1) both; animation-delay: calc(var(--i, 0) * 35ms + 120ms); }
+  .lsbar i:first-child, .mini i:first-child { transform-origin: left; }
+  .lsbar i:last-child, .mini i:last-child { transform-origin: right; }
+  .liq .b i, .days i { transform-origin: bottom; animation: growy .6s cubic-bezier(.2,.75,.2,1) both; }
+  .draw { stroke-dasharray: 1; animation: draw 1.1s cubic-bezier(.3,.6,.2,1) both .15s; }
+  .fadein { animation: fade 1s ease both .5s; }
+  .card, .pnlcard, .stat, .cohort-grid > * { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease, background-color .3s ease; }
+  .card:hover, .pnlcard:hover { transform: translateY(-3px); box-shadow: var(--stage-shadow), 0 18px 40px -24px rgba(0,0,0,.7); }
+  tr { transition: background-color .15s ease; }
+  tbody tr:hover, table tr:hover td { background: color-mix(in srgb, var(--tile-fill) 55%, transparent); }
+  body, .stage, .stat, .site-bar, .pillars { transition: background-color .35s ease, color .35s ease, border-color .35s ease; }
+  dialog[open] .sheet { animation: sheetin .35s cubic-bezier(.2,.75,.2,1); }
+  dialog[open]::backdrop { animation: fade .25s ease; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  .liqaxis { display: flex; justify-content: space-between; padding: 6px 16px 14px; color: var(--muted); font-size: 12px; }
+  .days { display: flex; align-items: flex-end; gap: 6px; height: 120px; margin-top: 10px; }
+  .days div { flex: 1; text-align: center; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .days i { display: block; border-radius: 4px 4px 0 0; background: var(--peri); margin-bottom: 4px; }
+  dialog { border: 0; padding: 0; background: transparent; color: var(--text); width: min(820px, calc(100% - 24px)); max-height: calc(100vh - 40px); }
+  dialog::backdrop { background: rgba(4,6,5,.62); backdrop-filter: blur(3px); }
+  .sheet { padding: 20px 20px 22px; }
+  .sheet .stats { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+  .sheet .x { position: absolute; right: 12px; top: 12px; }
+  .hlean { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 4px; }
+  .hline { color: var(--text-2); font-size: 14px; }
+  .hbar { margin: 12px 0 4px; }
+  .hbar .lsbar { margin: 0; height: 8px; } .hbar .lsbar i { border-radius: 4px; }
+  .hbar .nums { padding: 10px 0 0; } .hbar .nums b { font-size: 24px; font-weight: 500; }
+  .hnums { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0; margin-top: 16px; }
+  .hnum { padding: 12px 4px; }
+  .hnum span { display: block; color: var(--muted); font-size: 12px; }
+  .hnum b { font-family: var(--head); font-size: 20px; font-weight: 500; }
+  .hsub { color: var(--dim); font-size: 12px; margin: 8px 0 16px; }
+  .ctab td.cbar, .ctab th.cbar { width: 30%; }
+  td.cbar div { height: 5px; margin: 2px 0; }
+  td.cbar i { display: block; height: 100%; border-radius: 3px; min-width: 0; }
+  td.cbar i.l { background: var(--long); } td.cbar i.s { background: var(--short); }
+  sup.est { font-size: 10px; color: var(--dim); margin-left: 3px; font-weight: 500; cursor: help; }
+  .warn { display: block; margin-top: 6px; color: var(--short); font-size: 12px; }
+  details.how { max-width: 72ch; margin: 18px auto 34px; color: var(--muted); font-size: 13px; }
+  details.how summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12.5px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--hair); }
+  details.how summary::-webkit-details-marker { display: none; }
+  details.how summary::before { content: 'i'; font: 600 10px/14px var(--head); width: 14px; height: 14px; text-align: center; border-radius: 50%; border: 1px solid currentColor; }
+  details.how[open] summary { color: var(--text-2); }
+  details.how ul { margin: 12px 0 0; padding-left: 18px; line-height: 1.55; } details.how li { margin: 3px 0; }
+  .pwbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: -4px 0 10px; color: var(--muted); font-size: 13px; }
+  .pwbar .seg button { padding: 4px 10px; font-size: 13px; }
+  .handle { color: var(--muted); font-size: 13px; text-decoration: none; margin-left: 10px; margin-right: auto; white-space: nowrap; }
+  .handle:hover { color: var(--text); }
+  .stat small { display: block; font-size: 11.5px; margin-top: 2px; }
+  .stat.click { cursor: pointer; } .stat.click:hover b { text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 3px; }
+  tr.click { cursor: pointer; } tr.click td:first-child .nm, tr.click:hover td:first-child { text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 3px; }
+  .more { display: block; margin: 10px auto 0; border: 1px solid var(--hair); background: none; color: var(--text-2); border-radius: 10px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  .more:hover { color: var(--text); }
+  @media (max-width: 560px) { .ctab .cbar { display: none; }  }
+  .empty { color: var(--muted); padding: 30px; text-align: center; }
+  .note { color: var(--muted); font-size: 12.5px; margin: 28px auto 40px; max-width: 70ch; text-align: center; }
+
+  @media (max-width: 760px) {
+    .tabbar { top: 0; margin: 10px -14px 4px; }
+    .tabbar .pillars { border-radius: 0; border-width: 1px 0; }
+    .live span { display: none; }
+    .fng { margin-right: 8px; padding: 5px 10px; gap: 8px; } .fng .fm { display: none; } .fng .ft small { display: none; } .fng .fv { font-size: 18px; }
+    .wrap { width: calc(100% - 28px); }
+    header.site-bar { top: 0; margin: 0 -14px; border-width: 0 0 1px; border-radius: 0; }
+    .topnav a { display: none; }
+    .grid { grid-template-columns: 1fr; }
+    .pillars { display: flex; width: 100%; }
+    .pillar { flex: 1 1 auto; justify-content: center; padding: 0 10px; font-size: 13px; }
+    .pillar .tchip, .pillar .pdot { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site-bar">
+    <a class="wordmark" href="#apps"><span class="mark"><i style="height:14px;background:var(--long)"></i><i style="height:9px;background:var(--short)"></i></span><span>flows<span class="dot">.</span></span></a>
+    <a class="handle" href="https://x.com/omaaakase" target="_blank" rel="noopener" title="Follow on X">by @omaaakase</a>
+    <nav class="topnav">
+      <a class="fng" id="fng" href="#moves" title="CoinMarketCap Crypto Fear & Greed index"></a>
+      <span class="live" id="live"><i></i><span>Loading</span></span>
+      <button class="icon-btn" id="theme" aria-label="Switch theme" title="Switch theme">
+        <svg width="20" height="20" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Which app has the best traders?</h1>
+    <p class="sub" id="sub">Hyperliquid traders grouped by the app they trade on, plus the other big perp exchanges.</p>
+    <div class="pulse" id="pulse"></div>
+  </section>
+  <div class="tabbar"><div class="pillars" id="pillars"></div></div>
+
+  <div class="tools" id="tools"></div>
+  <main id="view"></main>
+  <div id="note"></div>
+</div>
+<dialog id="detail"><div class="stage sheet" id="sheet"></div></dialog>
+
+<script>
+let D, view = (location.hash.slice(1) || 'apps'), coin = 'ALL', sortBy = 'oi', cohortKind = 'pnl', traderApp = 'ALL', traderList = 'today', sheetTab = 'coins', sheetApp = null;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const coinLabel = (c) => c.includes(':') ? `${esc(c.split(':')[1])}<small class="dex">${esc(c.split(':')[0])}</small>` : esc(c);
+const gl = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : 'pl');
+const short = (a) => a.slice(0, 6) + '…' + a.slice(-4);
+const pct = (x) => Math.round(x * 100) + '%';
+
+function money(n, sign) {
+  if (n == null) return '-';
+  const a = Math.abs(n), s = n < 0 ? '-' : sign && n > 0 ? '+' : '';
+  const f = (v, d) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  if (a >= 1e9) return s + '$' + f(a / 1e9, 2) + 'B';
+  if (a >= 1e6) return s + '$' + f(a / 1e6, 2) + 'M';
+  if (a >= 1e3) return s + '$' + f(a / 1e3, 1) + 'K';
+  return s + '$' + f(a, 0);
+}
+
+function sentiment(s) {
+  const p = s * 100;
+  if (p >= 70) return ['Very Bullish', 'up', '↗'];
+  if (p >= 58) return ['Bullish', 'up', '↗'];
+  if (p >= 52) return ['Slightly Bullish', 'up', '↗'];
+  if (p > 48) return ['Neutral', 'flat', '→'];
+  if (p > 42) return ['Slightly Bearish', 'down', '↘'];
+  if (p > 30) return ['Bearish', 'down', '↘'];
+  return ['Very Bearish', 'down', '↘'];
+}
+const tone = (s) => s >= .52 ? 'up' : s <= .48 ? 'down' : 'flat';
+const share = (l, s) => (l + s) ? l / (l + s) : .5;
+const cell = (l, s, min = 1000) => (l + s) < min ? '<span style="color:var(--dim)">-</span>' : `<span class="cell ${tone(share(l, s))}" title="${money(l)} long / ${money(s)} short">${pct(share(l, s))}</span>`;
+const bar = (l, s) => { const x = share(l, s) * 100; return `<div class="mini"><i style="width:${x}%;background:var(--long)"></i><i style="flex:1;background:var(--short)"></i></div>`; };
+
+function ls(a) {
+  if (coin === 'ALL') return { long: a.long, short: a.short };
+  const c = a.byCoin?.[coin] || { long: 0, short: 0 };
+  return { long: c.long, short: c.short };
+}
+
+function spark(values, w = 300, h = 88, label = `Net taker flow, ${D.windowDays} days`) {
+  if (!values || values.length < 2) return '';
+  const step = Math.max(1, Math.floor(values.length / 168));
+  const v = values.filter((_, i) => i % step === 0);
+  const lo = Math.min(0, ...v), hi = Math.max(0, ...v), r = hi - lo || 1;
+  const y = (x) => 6 + (1 - (x - lo) / r) * (h - 12);
+  const pts = v.map((x, i) => `${((i / (v.length - 1)) * w).toFixed(1)},${y(x).toFixed(1)}`).join(' ');
+  const base = y(0).toFixed(1), id = 'c' + Math.random().toString(36).slice(2, 8);
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-label="${esc(label)}">
+    <defs><clipPath id="${id}a"><rect x="0" y="0" width="${w}" height="${base}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${base}" width="${w}" height="${h}"/></clipPath></defs>
+    <line x1="0" x2="${w}" y1="${base}" y2="${base}" stroke="var(--dim)" stroke-opacity=".6" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+    <polyline points="${pts}" fill="none" class="draw" pathLength="1" stroke="var(--long)" stroke-width="1.8" vector-effect="non-scaling-stroke" clip-path="url(#${id}a)"/>
+    <polyline points="${pts}" fill="none" class="draw" pathLength="1" stroke="var(--short)" stroke-width="1.8" vector-effect="non-scaling-stroke" clip-path="url(#${id}b)"/>
+  </svg>`;
+}
+
+// Top coins of a group as rows with a long/short bar.
+function coinRows(byCoin, n = 4) {
+  const rows = Object.entries(byCoin || {}).sort((p, q) => (q[1].long + q[1].short) - (p[1].long + p[1].short)).slice(0, n);
+  if (!rows.length) return '';
+  return `<div class="coinrows">${rows.map(([c, v]) => `<div class="crow"><span class="c">${coinLabel(c)}</span>${bar(v.long, v.short)}
+    <span class="p ${tone(share(v.long, v.short)) === 'down' ? 'rd' : tone(share(v.long, v.short)) === 'up' ? 'g' : ''}">${pct(share(v.long, v.short))}</span><span class="v">${money(v.long + v.short)}</span></div>`).join('')}</div>`;
+}
+
+function groupCard({ id, name, sub, long, short, meta, sparkV, sparkCap, byCoin, foot, kind, groups, flow, tail }) {
+  const s = share(long, short);
+  let [label, cls, arrow] = sentiment(s);
+  if (flow) label = s >= .52 ? 'Buyers lead' : s <= .48 ? 'Sellers lead' : 'Balanced';
+  return `<div class="stage card" data-${kind}="${esc(id)}">
+    <div class="head">
+      <div>
+        <div class="who">${ico(id, name)}<div><div class="name">${esc(name)}</div><div class="site">${esc(sub)}</div></div></div>
+        <span class="tag ${cls}">${label} ${arrow}</span>
+        <div class="meta">${meta}</div>
+      </div>
+      <div>${sparkV ? spark(sparkV, 300, 88, sparkCap || undefined) : ''}${sparkV && sparkCap ? `<div class="scap">${esc(sparkCap)}</div>` : ''}</div>
+    </div>
+    <div class="lsbar"><i style="width:${s * 100}%;background:var(--long)"></i><i style="flex:1;background:var(--short)"></i></div>
+    <div class="nums">
+      <div><b class="g">${money(long)}</b><span>${flow ? 'BUYS' : 'LONG'}</span></div>
+      <div class="r"><b class="rd">${money(short)}</b><span>${flow ? 'SELLS' : 'SHORT'}</span></div>
+    </div>
+    ${coin === 'ALL' ? coinRows(byCoin) : ''}
+    ${groups?.length ? `<div class="coinrows" style="margin-top:14px">${groups.map((g) => `<div class="crow" style="grid-template-columns:1.3fr 1fr 46px 64px"><span class="c" style="font-weight:500;color:var(--text-2)">${esc(g.name)}</span>${bar(g.long, g.short)}<span class="p ${tone(share(g.long, g.short)) === 'down' ? 'rd' : tone(share(g.long, g.short)) === 'up' ? 'g' : ''}">${pct(share(g.long, g.short))}</span><span class="v">${money(g.long + g.short)}</span></div>`).join('')}</div>` : ''}
+    ${foot ? `<div class="foot">${foot}</div>` : ''}
+    ${tail ? `<div class="tail">${tail}</div>` : ''}
+  </div>`;
+}
+
+// ---------- views
+function sortedApps() {
+  const k = {
+    oi: (a) => { const x = ls(a); return x.long + x.short; },
+    long: (a) => { const x = ls(a); return share(x.long, x.short); },
+    short: (a) => { const x = ls(a); return 1 - share(x.long, x.short); },
+    wallets: (a) => a.wallets, volume: (a) => a.volume, pnl: (a) => a.realized ?? 0, fees: (a) => a.fees ?? 0, today: (a) => winPnl(a) ?? -Infinity,
+  }[sortBy];
+  return [...D.apps].sort((a, b) => k(b) - k(a));
+}
+
+// Hourly data, newest first choice:
+//  live: last-24h fills of each app's biggest wallets (live.js), hourly buys/sells.
+//  pos: net buying from hourly position snapshots of every read wallet (collect.js).
+//  spark: Hyperliquid's builder fills, about 2 days late.
+function cardChart(a) {
+  const h = a.live?.h;
+  if (h && h.some(([b, s]) => b + s > 0)) { let c = 0; return { v: [0, ...h.map(([b, s]) => (c += b - s))], cap: `Net buying, last 24h · top ${D.liveTop || 50} wallets` }; }
+  const pts = (D.history || []).filter((x) => x.flow?.[a.id]);
+  if (pts.length >= 3) { let c = 0; return { v: [0, ...pts.map((x) => (c += x.flow[a.id][0] - x.flow[a.id][1]))], cap: `Net buying, last ${pts.length}h · positions` }; }
+  return { v: a.spark, cap: `Net taker flow, ${D.windowDays}d · 2 days late` };
+}
+function posNet(a, hrs = 24) {
+  const from = Date.now() - hrs * 36e5, pts = (D.history || []).filter((x) => x.flow?.[a.id] && Date.parse(x.t) >= from);
+  return pts.length >= 3 ? pts.reduce((t, x) => t + x.flow[a.id][0] - x.flow[a.id][1], 0) : null;
+}
+function flow24(a) {
+  const p = posNet(a); if (p != null) return { v: p, how: 'Net change in positions of every read wallet over the last 24h, from hourly snapshots' };
+  if (a.live) return { v: a.live.buy - a.live.sell, how: `Buys minus sells over the last 24h by the app's top ${D.liveTop || 50} wallets` };
+  return { v: a.buy24 - a.sell24, how: "Net taker flow on Hyperliquid's last published day" };
+}
+const liveFees = () => D.apps.reduce((t, a) => t + (a.live?.fees || 0), 0);
+
+// PnL window for the Apps tab: every ranked wallet of the app, added up (Hyperliquid leaderboard).
+let pnlWin = 'd1';
+const PWIN = [['h1', '1h'], ['h4', '4h'], ['d1', '24h'], ['d7', '7d'], ['d30', '30d']];
+const pwLabel = () => PWIN.find(([k]) => k === pnlWin)[1];
+const winPnl = (a) => a.pnlw ? a.pnlw[pnlWin] : pnlWin === 'd1' && a.dayN ? a.day : null;
+function viewApps() {
+  let L = 0, S = 0, W = 0, R = 0;
+  for (const a of D.apps) { const x = ls(a); L += x.long; S += x.short; W += a.wallets; R += a.realized || 0; }
+  const ranked = D.apps.filter((a) => { const x = ls(a); return x.long + x.short >= 1e6; }).map((a) => [a, share(ls(a).long, ls(a).short)]).sort((p, q) => q[1] - p[1]);
+  const withW = D.apps.filter((a) => winPnl(a) != null), byPnl = [...withW].sort((a, b) => winPnl(b) - winPnl(a)), best = byPnl[0], worst = byPnl.length > 1 ? byPnl.at(-1) : null;
+  const soon = PWIN.findIndex(([k]) => k === pnlWin) < 2 && !withW.length;
+  const pick = (k, a, v) => a ? `<div class="stat click" data-app="${esc(a.id)}"><span>${k}</span><b>${esc(a.name)}</b>${v != null ? `<small class="${gl(v)}">${money(v, true)} in ${pwLabel()}</small>` : ''}</div>` : `<div class="stat"><span>${k}</span><b style="color:var(--dim)">-</b>${soon ? `<small style="color:var(--dim)">${pwLabel()} fills in after the next hourly updates</small>` : ''}</div>`;
+  return `<div class="pwbar"><span>Profit over</span><div class="seg">${PWIN.map(([k, l]) => `<button data-pw="${k}" class="${pnlWin === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="stats">
+      <div class="stat"><span>Long</span><b class="g">${money(L)}</b></div>
+      <div class="stat"><span>Short</span><b class="rd">${money(S)}</b></div>
+      <div class="stat"><span>Long share</span><b>${pct(share(L, S))}</b></div>
+      ${pick('Most long', ranked[0]?.[0])}
+      ${pick('Most short', ranked.at(-1)?.[0])}
+      ${pick('Most profitable', best, best ? winPnl(best) : null)}
+      ${pick('Least profitable', worst, worst ? winPnl(worst) : null)}
+      <div class="stat"><span>Realized ${D.windowDays}d</span><b class="${gl(R)}">${money(R, true)}</b></div>
+    </div>
+    <div class="grid">${sortedApps().map((a) => {
+      const x = ls(a), ch = cardChart(a), fl = flow24(a), net = fl.v;
+      return groupCard({
+        kind: 'app', id: a.id, name: a.name, sub: a.site, long: x.long, short: x.short, sparkV: ch.v, sparkCap: ch.cap, byCoin: a.byCoin,
+        meta: winPnl(a) != null ? `PnL ${pwLabel()} <b class="${gl(winPnl(a))}">${money(winPnl(a), true)}</b>` : '',
+        tail: `${a.wallets.toLocaleString()} wallets · ${pct(share(x.long, x.short))} long${a.fees != null ? ` · App earned <span class="earn">${money(a.fees)}</span>${estTag(a)} in ${D.windowDays}d` : ''}`,
+        foot: `<span title="${esc(fl.how)}">24h flow<b class="${gl(net)}">${money(net, true)}</b></span>${a.lev ? `<span>Avg leverage<b>${a.lev}x</b></span>` : ''}${a.liq ? `<span title="Longs / shorts liquidated by a 5% move">Liq at 5%<b><span class="g">${money(a.liq.l5)}</span> / <span class="rd">${money(a.liq.s5)}</span></b></span>` : ''}<span>Realized ${D.windowDays}d<b class="${gl(a.realized || 0)}">${money(a.realized || 0, true)}</b></span>`,
+      });
+    }).join('')}</div>`;
+}
+
+function viewCohorts() {
+  const defs = D.cohorts?.[cohortKind];
+  if (!defs) return '<div class="empty">Cohorts arrive with the next data run.</div>';
+  const tot = Object.fromEntries(defs.map((c) => [c.id, { wallets: 0, long: 0, short: 0 }]));
+  for (const a of D.apps) for (const c of defs) { const v = a.cohorts[cohortKind][c.id]; tot[c.id].wallets += v.wallets; tot[c.id].long += v.long; tot[c.id].short += v.short; }
+  const cards = defs.map((c) => {
+    const v = tot[c.id], s = share(v.long, v.short), [label, cls, arrow] = sentiment(s);
+    return `<div class="stage cohort">
+      <div class="nm">${esc(c.name)}</div><div class="rg">${esc(c.range)}</div>
+      <span class="tag ${cls}">${label} ${arrow}</span><div class="meta">${v.wallets.toLocaleString()} wallets, all apps</div>
+      <div class="lsbar" style="margin:12px 0 0"><i style="width:${s * 100}%;background:var(--long)"></i><i style="flex:1;background:var(--short)"></i></div>
+      <div class="nums" style="padding:10px 0 0"><div><b class="g">${money(v.long)}</b><span>LONG</span></div><div class="r"><b class="rd">${money(v.short)}</b><span>SHORT</span></div></div>
+    </div>`;
+  }).join('');
+  const rows = [...D.apps].sort((a, b) => (b.long + b.short) - (a.long + a.short)).map((a) => `<tr><td>${nm(a.id, a.name)}</td>${defs.map((c) => {
+    const v = a.cohorts[cohortKind][c.id];
+    return `<td>${cell(v.long, v.short, 10000)}<span class="sm">${v.wallets.toLocaleString()} wallets</span></td>`;
+  }).join('')}</tr>`).join('');
+  return `<div class="cohort-grid">${cards}</div>
+    ${cohortKind === 'pnl' && D.cohortCoins ? cohortCoinTable(defs) : ''}
+    <h2>Long share by app and ${cohortKind === 'pnl' ? 'all-time PnL' : 'account size'}</h2>
+    <div class="stage tablewrap"><table><tr><th>App</th>${defs.map((c) => `<th>${esc(c.name)}<span class="sm">${esc(c.range)}</span></th>`).join('')}</tr>${rows}</table></div>`;
+}
+
+function cohortCoinTable(defs) {
+  const tot = {};
+  for (const id of Object.keys(D.cohortCoins)) for (const [c, v] of Object.entries(D.cohortCoins[id])) tot[c] = (tot[c] || 0) + v.long + v.short;
+  const coins = Object.entries(tot).sort((p, q) => q[1] - p[1]).slice(0, 10).map(([c]) => c);
+  return `<h2>Long share by coin and cohort</h2><div class="stage tablewrap"><table>
+    <tr><th>Coin</th>${defs.map((c) => `<th>${esc(c.name)}</th>`).join('')}</tr>
+    ${coins.map((c) => `<tr><td><b>${coinLabel(c)}</b></td>${defs.map((d) => { const v = D.cohortCoins[d.id][c] || { long: 0, short: 0 }; return `<td>${cell(v.long, v.short, 10000)}</td>`; }).join('')}</tr>`).join('')}
+  </table></div>`;
+}
+
+function traderRows(list, withApp, dayCol = false, realCol = false) {
+  if (!list.length) return '<div class="empty">No ranked traders here yet.</div>';
+  return `<div class="stage tablewrap"><table>
+    <tr><th>#</th><th style="text-align:left">Trader</th>${withApp ? '<th style="text-align:left">App</th>' : ''}${dayCol ? '<th>PnL 24h</th>' : ''}<th>All-time PnL</th>${realCol ? `<th>Realized ${D.windowDays}d</th>` : ''}<th>Account</th><th>Holding now</th></tr>
+    ${list.map((t, i) => `<tr><td>${i + 1}</td>
+      <td style="text-align:left"><a class="addr" href="https://hyperdash.com/address/${esc(t.a)}" target="_blank" rel="noopener">${t.name ? esc(t.name) : short(t.a)}</a>${t.name ? `<span class="sm">${short(t.a)}</span>` : ''}</td>
+      ${withApp ? `<td style="text-align:left">${nm(t.appId, t.app)}</td>` : ''}
+      ${dayCol ? `<td class="${gl(t.day || 0)}"><b>${t.day == null ? '-' : money(t.day, true)}</b></td>` : ''}
+      <td class="${gl(t.all)}">${money(t.all, true)}</td>
+      ${realCol ? `<td class="${gl(t.real || 0)}">${money(t.real || 0, true)}</td>` : ''}
+      <td>${money(t.av)}</td>
+      <td>${t.long == null ? '<span style="color:var(--dim)">not read</span>' : !t.top.length ? '<span style="color:var(--dim)">flat</span>' :
+        `<span class="pos">${t.top.map(([c, s, v]) => `<span class="cell ${s > 0 ? 'up' : 'down'}">${s > 0 ? 'L' : 'S'} ${coinLabel(c)} ${money(v)}</span>`).join('')}</span>`}</td>
+    </tr>`).join('')}</table></div>`;
+}
+
+const TSORT = () => [['today', 'PnL 24h'], ['best', 'All-time PnL'], ['hot', `Realized ${D.windowDays}d`], ['size', 'Account size'], ['worst', 'Biggest losses']];
+function viewTraders() {
+  if (!D.apps[0]?.traders) return '<div class="empty">Top traders arrive with the next data run.</div>';
+  if (traderList === 'today' && !D.apps[0].traders.today) traderList = 'best';
+  const apps = traderApp === 'ALL' ? D.apps : D.apps.filter((a) => a.id === traderApp);
+  const seen = new Map();
+  for (const a of apps) for (const k of ['today', 'best', 'hot', 'worst']) for (const t of a.traders[k] || []) if (!seen.has(t.a)) seen.set(t.a, { ...t, app: a.name, appId: a.id });
+  const key = { today: (t) => t.day ?? -Infinity, best: (t) => t.all ?? -Infinity, hot: (t) => t.real ?? -Infinity, size: (t) => t.av ?? -Infinity, worst: (t) => -(t.all ?? Infinity) }[traderList];
+  let list = [...seen.values()].sort((x, y) => key(y) - key(x));
+  if (traderList === 'worst') list = list.filter((t) => t.all < 0);
+  if (traderList === 'today') list = list.filter((t) => t.day != null);
+  const day = !!D.apps[0].traders.today;
+  return traderRows(list.slice(0, 50), traderApp === 'ALL', day, traderList === 'hot') + (traderList === 'today' ? '<p class="note" style="margin-top:10px">PnL over the last 24h on Hyperliquid, from its public leaderboard, which ranks the larger accounts. Updated hourly.</p>' : '');
+}
+
+let liqCoin = null, coinPick = 'TOP';
+// Every coin app traders hold, biggest first.
+function coinUniverse() {
+  const crowd = {};
+  for (const a of D.apps) for (const [c, v] of Object.entries(a.byCoin)) { const t = (crowd[c] ||= { long: 0, short: 0 }); t.long += v.long; t.short += v.short; }
+  return Object.entries(crowd).filter(([c]) => D.market?.[c]).sort((p, q) => (q[1].long + q[1].short) - (p[1].long + p[1].short));
+}
+let LOGOS = {};
+const ico = (id, name) => `<div class="ico">${LOGOS[id] ? `<img src="logos/${esc(LOGOS[id])}" alt="">` : esc(name[0].toUpperCase())}</div>`;
+const nm = (id, name) => `<span class="nm">${LOGOS[id] ? `<img src="logos/${esc(LOGOS[id])}" alt="">` : `<span class="lgx">${esc(name[0].toUpperCase())}</span>`}<b>${esc(name)}</b></span>`;
+function viewCoins() {
+  if (!D.market) return '<div class="empty">Market data arrives with the next data run.</div>';
+  const crowd = {};
+  for (const a of D.apps) for (const [c, v] of Object.entries(a.byCoin)) { const t = (crowd[c] ||= { long: 0, short: 0 }); t.long += v.long; t.short += v.short; }
+  const every = coinUniverse();
+  if (coinPick !== 'TOP' && coinPick !== 'ALL' && !every.some(([c]) => c === coinPick)) coinPick = 'TOP';
+  const coins = coinPick === 'TOP' ? every.slice(0, 20) : coinPick === 'ALL' ? every : every.filter(([c]) => c === coinPick);
+  const cc = D.cohortCoins || {};
+  const grp = (ids, c) => ids.reduce((t, id) => { const v = cc[id]?.[c]; if (v) { t.long += v.long; t.short += v.short; } return t; }, { long: 0, short: 0 });
+  const rows = coins.map(([c, v]) => {
+    const m = D.market[c], w = grp(['p1', 'p2'], c), r = grp(['p5', 'p6'], c);
+    const fund = m.funding * 24 * 365 * 100;
+    return `<tr><td><b>${coinLabel(c)}</b></td><td>${m.mark >= 100 ? m.mark.toLocaleString('en-US', { maximumFractionDigits: 0 }) : m.mark.toPrecision(4)}</td>
+      <td class="${gl(m.chg24)}">${m.chg24 >= 0 ? '+' : ''}${(m.chg24 * 100).toFixed(1)}%</td>
+      <td title="Funding ${fund.toFixed(1)}% a year">${money(m.oi)}</td>
+      <td>${cell(v.long, v.short)}</td><td>${cell(w.long, w.short, 10000)}</td><td>${cell(r.long, r.short, 10000)}</td></tr>`;
+  }).join('');
+  const lm = D.liqMap || {}, keys = Object.keys(lm);
+  if (lm[coinPick]) liqCoin = coinPick;
+  if (!liqCoin || !lm[liqCoin]) liqCoin = keys[0];
+  let liq = '';
+  if (liqCoin) {
+    const m = lm[liqCoin], B = D.liqBin, max = Math.max(1, ...m.long, ...m.short);
+    const bars = m.long.map((l, i) => {
+      const sh = m.short[i], off = i - B;
+      return (off === 0 ? '<span class="now" title="Price now"></span>' : '') + `<div class="b" title="${off > 0 ? '+' : ''}${off}%: ${money(l)} longs, ${money(sh)} shorts liquidate">
+        ${sh ? `<i style="height:${(sh / max) * 100}%;background:var(--short)"></i>` : ''}${l ? `<i style="height:${(l / max) * 100}%;background:var(--long)"></i>` : ''}</div>`;
+    }).join('');
+    const sum = (arr, from, to) => arr.slice(from, to).reduce((p, q) => p + q, 0);
+    liq = `<h2>Liquidation map</h2>
+      <div class="tools" style="margin:0 0 10px"><div class="coins">${keys.map((c) => `<button class="${c === liqCoin ? 'on' : ''}" data-liq="${esc(c)}">${coinLabel(c)}</button>`).join('')}</div></div>
+      <div class="stage"><div class="stats" style="padding:16px 16px 0;margin:0">
+        <div class="stat"><span>Longs wiped by -5%</span><b class="g">${money(sum(m.long, B - 5, B + 1))}</b></div>
+        <div class="stat"><span>Longs wiped by -10%</span><b class="g">${money(sum(m.long, B - 10, B + 1))}</b></div>
+        <div class="stat"><span>Shorts wiped by +5%</span><b class="rd">${money(sum(m.short, B, B + 6))}</b></div>
+        <div class="stat"><span>Shorts wiped by +10%</span><b class="rd">${money(sum(m.short, B, B + 11))}</b></div>
+      </div>
+      <div class="liq">${bars}</div><div class="liqaxis"><span>-${B}%</span><span>Price now</span><span>+${B}%</span></div></div>`;
+  }
+  // Winners vs crowd: coins where proven winners sit on the other side from everyone else.
+  const div = coins.map(([c, v]) => ({ c, w: grp(['p1', 'p2'], c), r: grp(['p5', 'p6'], c), v }))
+    .filter((x) => x.w.long + x.w.short >= 250_000 && x.v.long + x.v.short >= 1e6)
+    .map((x) => ({ ...x, ws: share(x.w.long, x.w.short), cs: share(x.v.long, x.v.short), rs: x.r.long + x.r.short ? share(x.r.long, x.r.short) : null }))
+    .map((x) => ({ ...x, gap: x.ws - x.cs })).sort((p, q) => Math.abs(q.gap) - Math.abs(p.gap)).slice(0, 8);
+  const side = (sh) => (sh >= 0.55 ? '<span class="g">long</span>' : sh <= 0.45 ? '<span class="rd">short</span>' : 'split');
+  const divTable = div.length ? `<h2 style="margin-top:4px">Winners vs crowd</h2>
+    <div class="stage tablewrap"><table>
+      <tr><th>Coin</th><th>Winners</th><th>Crowd</th><th>Rekt</th><th>Gap</th><th style="text-align:left">Read</th></tr>
+      ${div.map((x) => `<tr><td><b>${coinLabel(x.c)}</b></td><td>${cell(x.w.long, x.w.short, 1)}<span class="sm">${money(x.w.long + x.w.short)}</span></td>
+        <td>${cell(x.v.long, x.v.short, 1)}<span class="sm">${money(x.v.long + x.v.short)}</span></td>
+        <td>${x.rs == null ? '-' : cell(x.r.long, x.r.short, 1)}</td>
+        <td><b>${Math.round(Math.abs(x.gap) * 100)} pts</b></td>
+        <td style="text-align:left">Winners ${side(x.ws)}, crowd ${side(x.cs)}</td></tr>`).join('')}
+    </table></div>
+    <p class="note" style="margin-top:10px">Winners are wallets up $100K+ all-time, rekt are down $100K+. Gap is the difference in long share between winners and the whole crowd.</p>
+    <h2>All coins</h2>` : '';
+  return `${divTable}<div class="stage tablewrap"><table>
+    <tr><th>Coin</th><th>Price</th><th>24h</th><th>Open interest</th><th>App traders</th><th>Winners</th><th>Rekt</th></tr>${rows}</table></div>
+    ${liq}`;
+}
+
+function viewFlow() {
+  const rows = [...D.apps].map((a) => {
+    let b = a.buy24, s = a.sell24;
+    if (coin !== 'ALL') { const f = a.coinFlow24[coin] || { buy: 0, sell: 0 }; b = f.buy; s = f.sell; }
+    return { a, b, s };
+  }).sort((x, y) => (y.b - y.s) - (x.b - x.s));
+  const d = D.to;
+  return `<h2 style="margin-top:4px">Taker flow on ${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)} (UTC)</h2><div class="stage tablewrap"><table>
+    <tr><th>App</th><th>Bought</th><th>Sold</th><th>Net</th><th style="width:160px">Buy share</th></tr>
+    ${rows.map(({ a, b, s }) => `<tr><td>${nm(a.id, a.name)}</td><td class="g">${money(b)}</td><td class="rd">${money(s)}</td>
+      <td class="${gl(b - s)}">${money(b - s, true)}</td><td>${cell(b, s, 1)}</td></tr>`).join('')}
+  </table></div>`;
+}
+
+function viewExchanges() {
+  const ex = D.exchanges?.list || [];
+  // Hyperliquid itself: every app above together.
+  let L = 0, S = 0; const byCoin = {};
+  for (const a of D.apps) { L += a.long; S += a.short; for (const [c, v] of Object.entries(a.byCoin)) { const t = (byCoin[c] ||= { long: 0, short: 0 }); t.long += v.long; t.short += v.short; } }
+  const cg = (ids) => { const t = { long: 0, short: 0 }; for (const a of D.apps) for (const id of ids) { const v = a.cohorts?.pnl?.[id]; if (v) { t.long += v.long; t.short += v.short; } } return t; };
+  const hl = { id: 'hyperliquid', name: 'Hyperliquid', group: `App traders (${D.apps.length} apps)`, long: L, short: S, byCoin, day: hlDay(),
+    groups: D.apps[0]?.cohorts ? [{ name: 'Winners +$100K', ...cg(['p1', 'p2']) }, { name: 'Losers -$100K', ...cg(['p5', 'p6']) }] : [] };
+  const all = [hl, ...ex.filter((e) => e.kind !== 'flow'), ...ex.filter((e) => e.kind === 'flow')];
+  const pick = (e) => coin === 'ALL' ? e : { ...e, long: e.byCoin?.[coin]?.long || 0, short: e.byCoin?.[coin]?.short || 0 };
+  return `<div class="grid">${all.map((e) => {
+    const x = pick(e);
+    return groupCard({ kind: 'ex', id: e.id, name: e.name, sub: e.group, long: x.long, short: x.short, byCoin: e.byCoin, groups: coin === 'ALL' ? e.groups : null, flow: e.kind === 'flow',
+      meta: (e.meta || `${pct(share(x.long, x.short))} long`) + (coin === 'ALL' ? todayTag(dayPnl(e)) : ''), foot: (e.note ? `<span>${esc(e.note)}</span>` : '') + (e.id === 'papertrade' ? '<span class="warn">Heads up: the house pool takes the other side of every trade, so the design pays the house when traders lose.</span>' : '') });
+  }).join('')}</div>${feesTable()}<p class="note" style="margin-top:18px">Position cards add up what a group of traders holds. On an order book every long has a short on the other side, so a whole exchange always nets to zero. That is why each card names its group, or measures traders against the exchange's own pool. Buys/sells cards are for exchanges that publish no positions: they show 24h taker buy volume vs sell volume. Fees are the base tier (lowest volume, no staking); most drop as volume grows. App fee is what each app actually charged, averaged over its fills.</p>`;
+}
+
+// Apps that charge outside the builder code: estimate from volume. pump.fun takes 0.05% of position size through its
+// bridge on deposits and payouts (pump.fun/docs/fees), and no builder fee, so Hyperliquid's files show $0.
+const EARN_EST = { pumpfun: { bps: 5, how: 'Estimated: pump.fun charges no builder fee, it takes 0.05% of position size on bridge deposits and payouts.' } };
+// Where every number comes from.
+const SOURCES = [
+  ['App volume, fees, wallets, realized PnL, win rate, card charts', 'Hyperliquid builder fill files', 'https://stats-data.hyperliquid.xyz/Mainnet/builder_fills/', 'Daily, about 2 days late. Some days cover only half the day; those are scaled to 24h and marked est.'],
+  ['Open positions, leverage, liquidation prices, funding', 'Hyperliquid API, clearinghouseState', 'https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals', 'Hourly'],
+  ['PnL 1h, 4h, 24h, 7d, 30d per app, cohorts', 'Hyperliquid leaderboard', 'https://app.hyperliquid.xyz/leaderboard', 'Hourly. 1h and 4h are our own hourly differences'],
+  ['Live 24h volume and fees, net buying', 'Hyperliquid API, userFillsByTime, top 50 wallets per app', 'https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint', 'Hourly'],
+  ['Coin prices, open interest, funding', 'Hyperliquid API, metaAndAssetCtxs', 'https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals', 'Hourly'],
+  ['Builder code addresses', 'Each app, checked against DefiLlama adapters', 'https://github.com/DefiLlama/dimension-adapters', ''],
+  ['Lighter', 'Lighter API, pnlLeaderboard and LLP', 'https://apidocs.lighter.xyz/', 'Hourly'],
+  ['Pacifica', 'Pacifica API, leaderboard', 'https://docs.pacifica.fi/api-documentation/api', 'Hourly'],
+  ['Variational', 'Variational Omni stats API', 'https://docs.variational.io/', 'Hourly'],
+  ['Jupiter Perps', 'Jupiter perps API, JLP pool', 'https://dev.jup.ag/docs/perp-api', 'Hourly'],
+  ['Papertrade', 'Papertrade exchange API, house pool', 'https://docs.papertrade.xyz/', 'Hourly'],
+  ['Aster, GRVT, edgeX', 'Public market API of each exchange', 'https://docs.asterdex.com/', 'Hourly'],
+  ['Exchange fees', 'Fee docs of each exchange, linked in the Fees table', 'https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees', 'Checked Dec 4, 2026'],
+  ['pump.fun earnings (est.)', 'pump.fun fee docs: 0.05% bridge fee', 'https://pump.fun/docs/fees', ''],
+  ['Fear and Greed Index, Bitcoin price and volume', 'CoinMarketCap', 'https://coinmarketcap.com/charts/fear-and-greed-index/', 'Daily, today live'],
+  ['Wallet pages', 'Hyperdash', 'https://hyperdash.com/', ''],
+];
+function sourcesHtml() {
+  return `<details class="how srcs"><summary>Sources</summary><table>${SOURCES.map(([what, src, url, when]) => `<tr><td>${esc(what)}</td><td><a href="${url}" target="_blank" rel="noopener">${esc(src)}</a></td><td>${esc(when)}</td></tr>`).join('')}</table></details>`;
+}
+function prep(d) {
+  // Days whose published files cover part of the day are scaled up to 24h (fees and volume only).
+  const cov = d.coverage || {}, k = (day) => (cov[day] && cov[day] < 23 ? 24 / cov[day] : 1), lastD = d.to;
+  d.gapDays = Object.values(cov).filter((h) => h < 23).length;
+  d.gapHours = Object.values(cov).reduce((t, h) => t + h, 0);
+  for (const a of d.apps) {
+    let f0 = 0, f1 = 0, v0 = 0, v1 = 0;
+    for (const x of a.daily || []) { const kk = k(x.d); f0 += x.fees; f1 += x.fees * kk; v0 += x.vol; v1 += x.vol * kk; x.cov = cov[x.d]; x.fees *= kk; x.vol *= kk; x.net *= kk; }
+    if (v1 > v0 * 1.001 || f1 > f0 * 1.001) {
+      a.raw = { fees: a.fees, volume: a.volume };
+      if (f0) { a.fees *= f1 / f0; a.spotVol *= f1 / f0; }
+      if (v0) a.volume *= v1 / v0;
+      a.fees24 *= k(lastD); a.vol24 *= k(lastD); a.scaled = true;
+    }
+  }
+  for (const a of d.apps) {
+    const e = EARN_EST[a.id];
+    if (!e || a.fees) continue;
+    a.est = e.how; a.feeBps = e.bps; a.fees = (a.volume * e.bps) / 1e4; a.fees24 = ((a.vol24 || 0) * e.bps) / 1e4;
+    for (const x of a.daily || []) x.fees = (x.vol * e.bps) / 1e4;
+  }
+  return d;
+}
+const gapNote = (a) => a.scaled ? `Hyperliquid's published files cover only about half of ${D.gapDays} of these ${D.windowDays} days, so those days are scaled up to 24h. From the files alone: ${money(a.raw.fees)} earned on ${money(a.raw.volume)} volume.` : '';
+const estTag = (a) => a.est || a.scaled ? `<sup class="est" title="${esc([a.est, gapNote(a)].filter(Boolean).join(' '))}">est.</sup>` : '';
+
+// ---------- PnL today (last 24h)
+// One shape for apps and exchanges: { pnl, n, up, dn, who } or null.
+function dayPnl(x) {
+  if (x.dayN != null) return x.dayN ? { pnl: x.day, n: x.dayN, up: x.dayUp, dn: x.dayDn, who: `${x.dayN.toLocaleString()} ranked wallets` } : null;
+  if (x.day) return x.day;
+  const h = x.pnl?.h; // Papertrade: hourly traders' PnL series
+  if (x.id === 'papertrade' && h?.length > 2) { const t = h.at(-1)[0] - 864e5; return { pnl: h.at(-1)[1] - stepAt(h, t), who: 'All traders' }; }
+  return null;
+}
+function hlDay() {
+  const t = { pnl: 0, n: 0, up: 0, dn: 0 };
+  for (const a of D.apps) { const d = dayPnl(a); if (d) { t.pnl += d.pnl; t.n += d.n; t.up += d.up; t.dn += d.dn; } }
+  return t.n ? { ...t, who: `${t.n.toLocaleString()} ranked app wallets` } : null;
+}
+const todayTag = (d) => d ? `<br>Today <b class="${gl(d.pnl)}">${money(d.pnl, true)}</b>` : '';
+function todayTable() {
+  const rows = [...D.apps.map((a) => ({ id: a.id, name: a.name, kind: 'app', d: dayPnl(a) })),
+    ...(D.exchanges?.list || []).map((e) => ({ id: e.id, name: e.name, kind: 'ex', d: dayPnl(e) }))]
+    .filter((r) => r.d).sort((a, b) => b.d.pnl - a.d.pnl);
+  if (!rows.length) return '';
+  const mx = Math.max(...rows.map((r) => Math.abs(r.d.pnl))) || 1;
+  return `<h2>PnL today, everyone on each app <span style="color:var(--dim);font-weight:400;font-size:14px">all users added up</span></h2>
+    <div class="stage tablewrap"><table>
+      <tr><th style="text-align:left">App / exchange</th><th style="width:38%">Last 24h</th><th>PnL</th><th>Up / down</th></tr>
+      ${rows.map(({ id, name, kind, d }) => { const w = (Math.abs(d.pnl) / mx) * 50; return `<tr${kind === 'app' ? ` data-app="${esc(id)}" class="click"` : ''}>
+        <td style="text-align:left">${nm(id, name)}<span class="sm">${kind === 'ex' ? 'Exchange · ' : ''}${esc(d.who)}</span></td>
+        <td><div style="position:relative;height:10px;background:var(--hair);border-radius:5px"><i style="position:absolute;top:0;bottom:0;${d.pnl >= 0 ? 'left:50%' : `right:50%`};width:${w}%;border-radius:5px;background:var(--${d.pnl >= 0 ? 'gain' : 'loss'})"></i><i style="position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--dim)"></i></div></td>
+        <td class="${gl(d.pnl)}"><b>${money(d.pnl, true)}</b></td>
+        <td>${d.up != null ? `<span class="gain">${d.up.toLocaleString()}</span> / <span class="loss">${d.dn.toLocaleString()}</span>` : '<span style="color:var(--dim)">-</span>'}</td></tr>`; }).join('')}
+    </table></div>`;
+}
+
+// Base-tier perp fees (%, lowest volume tier, no staking). Checked 2026-12-04 against each exchange's docs.
+const FEES = [
+  { id: 'hyperliquid', name: 'Hyperliquid', m: 0.015, t: 0.045, note: 'HIP-3 markets 0.03% / 0.09%, spot 0.04% / 0.07%. Apps add their own fee on top (below).', src: 'https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees' },
+  { id: 'lighter', name: 'Lighter', sub: 'Standard', m: 0, t: 0, note: 'Default account. Taker orders wait about 300 ms.', src: 'https://docs.lighter.xyz/trading/trading-fees' },
+  { id: 'lighter', name: 'Lighter', sub: 'Premium', m: 0.004, t: 0.028, note: 'Faster fills. Staking LIT cuts it.', src: 'https://docs.lighter.xyz/trading/trading-fees' },
+  { id: 'variational', name: 'Variational', m: 0, t: 0, note: 'No trading fee; you pay the quoted spread. $0.10 per deposit or withdrawal.', src: 'https://docs.variational.io/omni/trading/fees' },
+  { id: 'papertrade', name: 'Papertrade', m: 0, t: 0, note: 'No trading fee or funding, but you trade against the house pool, which wins when you lose. Wins pay a 2% fee and a size haircut; losses pay nothing extra.', src: 'https://docs.papertrade.xyz/' },
+  { id: 'pacifica', name: 'Pacifica', m: 0.015, t: 0.04, note: '', src: 'https://pacifica.gitbook.io/docs/trading-on-pacifica/trading-fees' },
+  { id: 'jupiter', name: 'Jupiter Perps', m: null, t: 0.06, note: 'No order book: 0.06% to open and to close, plus price impact and an hourly borrow fee.', src: 'https://docs.jup.ag/user-docs/trade/perps/fees' },
+  { id: 'aster', name: 'Aster', sub: 'Pro', m: 0.01, t: 0.035, note: 'Stock perps are free. Some reports say maker is now 0%.', src: 'https://docs.asterdex.com/product/aster-pro' },
+  { id: 'grvt', name: 'GRVT', m: 0.03, t: 0.05, note: 'Official level 1. Other sources list 0.045% taker and a small maker rebate.', src: 'https://grvt.gitbook.io/grvt/trading/fees' },
+  { id: 'edgex', name: 'edgeX', m: 0.012, t: 0.038, note: '', src: 'https://pro.edgex.exchange/vip' },
+];
+const HL_TAKER = 0.045;
+function feesTable() {
+  const f = (v) => v == null ? '<span style="color:var(--dim)">n/a</span>' : v === 0 ? '<span class="earn">Free</span>' : v < 0 ? `<span class="gain">${v}% rebate</span>` : v + '%';
+  const usd = (p) => p === 0 ? '<span class="earn">$0</span>' : '$' + (p * 100).toFixed(2);
+  const rows = [...FEES].sort((a, b) => a.t - b.t);
+  const apps = D.apps.filter((a) => a.volume > 0).map((a) => ({ a, fee: a.fees > 0 ? a.feeBps / 100 : 0 }))
+    .map((x) => ({ ...x, all: HL_TAKER + x.fee })).sort((x, y) => x.all - y.all);
+  return `<h2>Fees</h2>
+    <div class="stage tablewrap"><table>
+      <tr><th style="text-align:left">Exchange</th><th>Maker</th><th>Taker</th><th title="Taker fee on a $10,000 position, one way">$10K taker trade</th><th style="text-align:left">Notes</th></tr>
+      ${rows.map((e) => `<tr><td style="text-align:left">${nm(e.id, e.name)}${e.sub ? `<span class="sm">${e.sub}</span>` : ''}</td>
+        <td>${f(e.m)}</td><td><b>${f(e.t)}</b></td><td>${usd(e.t)}</td>
+        <td style="text-align:left;max-width:340px;white-space:normal;color:var(--muted)">${esc(e.note)} <a href="${e.src}" target="_blank" rel="noopener" style="color:var(--dim)">docs</a></td></tr>`).join('')}
+    </table></div>
+    <h2>Trading Hyperliquid through an app <span style="color:var(--dim);font-weight:400;font-size:14px">0.045% + the app's fee</span></h2>
+    <div class="stage tablewrap"><table>
+      <tr><th style="text-align:left">App</th><th title="Builder fee the app actually charged, averaged over its fills">App fee</th><th>All-in taker</th><th>$10K taker trade</th></tr>
+      ${apps.map(({ a, fee, all }) => `<tr><td style="text-align:left">${nm(a.id, a.name)}</td>
+        <td>${fee ? '+' + fee.toFixed(3) + '%' + (a.est ? '<span class="sm">bridge fee</span>' : '') : '<span class="earn">none</span>'}</td><td><b>${all.toFixed(3)}%</b></td><td>${usd(all)}</td></tr>`).join('')}
+    </table></div>`;
+}
+
+// What each app earns (builder fees) and how its traders are doing.
+function viewProfit() {
+  if (D.apps[0]?.fees == null) return '<div class="empty">App earnings arrive with the next data run.</div>';
+  const W = D.windowDays, yr = (v) => (v / W) * 365;
+  let F = 0, F24 = 0, R = 0, U = 0, V = 0;
+  for (const a of D.apps) { F += a.fees; F24 += a.fees24; R += a.realized || 0; U += a.upnl || 0; V += a.volume + (a.spotVol || 0); }
+  const rows = [...D.apps].sort((a, b) => b.fees - a.fees);
+  const top = rows[0];
+  const pnlTone = gl;
+  return `<div class="stats">
+      <div class="stat"${D.gapDays ? ` title="Hyperliquid's files cover ${Math.round(D.gapHours)} of the ${W * 24} hours; ${D.gapDays} half days are scaled up to 24h"` : ''}><span>Apps earned ${W}d</span><b class="earn">${money(F)}</b>${D.gapDays ? `<small style="color:var(--dim)">est., ${D.gapDays} of ${W} days scaled from half-day files</small>` : ''}</div>
+      ${D.liveAt ? `<div class="stat" title="Builder fees on the last 24h of fills by each app's ${D.liveTop || 50} biggest wallets, so a floor"><span>Earned last 24h</span><b>${money(liveFees())}</b><small style="color:var(--dim)">top ${D.liveTop || 50} wallets each, live</small></div>` : `<div class="stat"><span>Earned last day</span><b>${money(F24)}</b></div>`}
+      <div class="stat"><span>Yearly pace</span><b>${money(yr(F))}</b></div>
+      <div class="stat"><span>Top earner</span><b>${top ? esc(top.name) : '-'}</b></div>
+      <div class="stat"><span>All users realized ${W}d</span><b class="${pnlTone(R)}">${money(R, true)}</b></div>
+      <div class="stat"><span>All users open PnL</span><b class="${pnlTone(U)}">${money(U, true)}</b></div>
+    </div>
+    ${todayTable()}
+    <h2>What each app earns</h2>
+    <div class="stage tablewrap"><table>
+      <tr><th style="text-align:left">App</th><th>Earned ${W}d</th>${D.liveAt ? `<th title="Top ${D.liveTop || 50} wallets per app, live">Last 24h</th>` : ''}<th>Fee rate</th><th>Volume ${W}d</th></tr>
+      ${rows.map((a) => `<tr data-app="${esc(a.id)}" class="click">
+        <td style="text-align:left">${nm(a.id, a.name)}</td>
+        <td class="earn"><b>${money(a.fees)}</b>${estTag(a)}</td>${D.liveAt ? `<td>${a.live ? money(a.est ? (a.live.vol * a.feeBps) / 1e4 : a.live.fees) : '-'}</td>` : ''}
+        <td>${a.fees > 0 ? (a.feeBps / 100).toFixed(3) + '%' + (a.est ? '<span class="sm">bridge fee</span>' : '') : '<span style="color:var(--dim)">none</span>'}</td>
+        <td>${money(a.volume + (a.spotVol || 0))}</td>
+      </tr>`).join('')}
+    </table></div>
+    <h2>How each app's users do <span style="color:var(--dim);font-weight:400;font-size:14px">all users added up</span></h2>
+    <div class="stage tablewrap"><table>
+      <tr><th style="text-align:left">App</th><th>Win rate</th><th>Realized ${W}d</th><th>Open PnL</th><th title="At today's funding rates, on positions held now">Funding / day</th></tr>
+      ${[...D.apps].sort((a, b) => (b.realized || 0) - (a.realized || 0)).map((a) => {
+        const n = (a.winN || 0) + (a.lossN || 0), wr = n ? a.winN / n : null;
+        const aw = a.winN ? a.winSum / a.winN : 0, al = a.lossN ? a.lossSum / a.lossN : 0, ratio = al ? aw / -al : null;
+        return `<tr data-app="${esc(a.id)}" class="click"><td style="text-align:left">${nm(a.id, a.name)}</td>
+        <td class="${wr == null ? '' : gl(wr - 0.5)}"><b>${wr == null ? '-' : pct(wr)}</b><span class="sm">${n.toLocaleString()} closes</span></td>
+        <td class="${gl(a.realized || 0)}">${money(a.realized || 0, true)}</td>
+        <td class="${gl(a.upnl || 0)}">${money(a.upnl || 0, true)}</td>
+        <td class="${gl(a.fund || 0)}">${a.fund == null ? '-' : money(a.fund, true)}</td>
+</tr>`;
+      }).join('')}
+    </table></div>
+    <p class="note" style="margin-top:18px">Earned is the builder fee Hyperliquid records on every fill the app routed (perps and spot) over the last ${W} published days. pump.fun sets no builder fee; it takes 0.05% of position size through its bridge, so its number is an estimate from volume. Referral rebates are not included. Win rate counts closing fills that made money. Realized is closed PnL on fills through the app; open PnL is on positions held now. Funding / day is what open positions would pay (−) or earn (+) over a day at the current rate. PnL today is each wallet's last-24h PnL from Hyperliquid's leaderboard, summed over every wallet of the app it ranks (the larger accounts). Exchanges: Lighter's top 300 accounts, every trader on Pacifica's leaderboard, all Papertrade traders.</p>`;
+}
+
+// ---------- moves: sentiment shifts, who called it, knife catchers, entries, PnL
+let mvCoin = 'BTC', mvRange = '1d', mvApp = 'ALL', mvList = 'calls';
+const RANGES = { '4h': 4 * 36e5, '1d': 864e5, '1w': 7 * 864e5, all: Infinity };
+const fmtPx = (p) => (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 0 }) : p >= 1 ? p.toFixed(2) : p.toPrecision(4));
+const fmtT = (t, long) => new Date(t).toLocaleString('en-US', long ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' });
+const stepAt = (ser, t) => { let v = null; for (const [x, y] of ser) { if (x > t) break; v = y; } return v ?? (ser[0] ? ser[0][1] : 0); };
+// A PnL series ({fine?, h, d}) cut to the range and rebased to 0 at its start.
+function pnlWindow(p, range) {
+  if (!p) return null;
+  const now = Date.now(), from = now - RANGES[range];
+  const src = range === 'all' ? p.d : (range === '1w' ? p.h : (p.fine?.length ? p.fine : p.h));
+  if (!src?.length) return null;
+  let pts = range === 'all' ? src : src.filter(([t]) => t >= from);
+  if (range !== 'all') pts = [[from, stepAt(src, from)], ...pts];
+  if (pts.length < 2) return null;
+  const base = pts[0][1];
+  return pts.map(([t, v]) => [t, v - base]);
+}
+function sumPnl(list) {
+  const ok = list.filter(Boolean);
+  if (!ok.length) return null;
+  const pick = (k) => { const ref = ok.map((p) => p[k]).filter((x) => x?.length).sort((a, b) => b.length - a.length)[0]; return ref ? ref.map(([t]) => [t, ok.reduce((s, p) => s + (p[k]?.length ? stepAt(p[k], t) : 0), 0)]) : null; };
+  return { fine: pick('fine'), h: pick('h'), d: pick('d') };
+}
+function lineSvg(pts, { zero = true, tone = 'pnl' } = {}) {
+  if (!pts || pts.length < 2) return '<div class="empty" style="padding:22px 0">Not enough history yet</div>';
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), lo = Math.min(...ys, zero ? 0 : Infinity), hi = Math.max(...ys, zero ? 0 : -Infinity);
+  const X = (x) => ((x - x0) / (x1 - x0 || 1)) * 300, Y = (y) => 66 - ((y - lo) / (hi - lo || 1)) * 62;
+  const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join('');
+  const end = ys.at(-1), col = tone === 'fng' ? fngColor(end + 50) : tone === 'plain' ? 'var(--text-2)' : tone === 'ls' ? (end >= 0 ? 'var(--long)' : 'var(--short)') : end >= 0 ? 'var(--gain)' : 'var(--loss)';
+  return `<svg viewBox="0 0 300 70" preserveAspectRatio="none">
+    ${zero ? `<line x1="0" x2="300" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--hair)" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : ''}
+    <path class="fadein" d="${d}L300,70L0,70Z" fill="${col}" fill-opacity=".1"/>
+    <path class="draw" pathLength="1" d="${d}" fill="none" stroke="${col}" stroke-width="1.7" vector-effect="non-scaling-stroke"/></svg>`;
+}
+const mood = (sh) => (sh >= 0.55 ? 'bullish' : sh <= 0.45 ? 'bearish' : 'neutral');
+
+function viewMoves() {
+  const M = D.moves || {};
+  if (!M[mvCoin]) mvCoin = Object.keys(M)[0];
+  if (!mvCoin) return '<div class="empty">Moves arrive with the next data run.</div>';
+  const m = M[mvCoin], now = Date.now(), from = now - RANGES[mvRange];
+  const appOk = (id) => mvApp === 'ALL' || id === mvApp;
+  const appName = (id) => D.apps.find((a) => a.id === id)?.name || id;
+
+  // Crowd on this coin now
+  let L = 0, S = 0;
+  for (const a of D.apps) if (appOk(a.id)) { const v = a.byCoin[mvCoin]; if (v) { L += v.long; S += v.short; } }
+  const calls = m.calls.filter((r) => appOk(r.app)), knives = m.knives.filter((r) => appOk(r.app)), bag = m.bag.filter((r) => appOk(r.app));
+  const tot = (rows, k) => rows.reduce((s, r) => s + r[k], 0);
+
+  // Sentiment over time, from the snapshots
+  const H = (D.history || []).filter((h) => Date.parse(h.t) >= from);
+  // Per-coin history exists for BTC and ETH from the snapshots that recorded it; otherwise use all positions.
+  const coinIdx = { BTC: 3, ETH: 5 }[mvCoin];
+  const coinSnaps = coinIdx ? H.filter((h) => Object.values(h.apps)[0]?.length > coinIdx + 1).length : 0;
+  const byCoin = coinSnaps >= 2;
+  const shareAt = (h, id) => {
+    const v = h.apps[id]; if (!v) return null;
+    if (byCoin && !(v.length > coinIdx + 1)) return null;
+    const [l, sh] = byCoin ? [v[coinIdx], v[coinIdx + 1]] : [v[0], v[1]];
+    return l + sh ? l / (l + sh) : null;
+  };
+  const pricePts = H.filter((h) => h.px?.[mvCoin]).map((h) => [Date.parse(h.t), h.px[mvCoin]]);
+  const shiftRows = D.apps.filter((a) => appOk(a.id)).map((a) => {
+    const pts = H.map((h) => [Date.parse(h.t), shareAt(h, a.id)]).filter((p) => p[1] != null);
+    const flips = [];
+    for (let i = 1; i < pts.length; i++) { const p = mood(pts[i - 1][1]), q = mood(pts[i][1]); if (p !== q) flips.push([pts[i][0], p, q]); }
+    const first = pts[0]?.[1], last = pts.at(-1)?.[1];
+    return { a, pts, flips, first, last };
+  }).sort((x, y) => (y.last ?? 0) - (x.last ?? 0));
+  const coinNote = byCoin ? `${mvCoin} positions` : `all positions (${coinIdx ? `${mvCoin}-only history starts with this update` : 'per-coin history is kept for BTC and ETH'})`;
+  const shifts = `<h2>Sentiment shifts</h2>
+    ${pricePts.length > 1 ? `<div class="stage pxline"><div class="lbl" style="color:var(--muted);font-size:12px">${coinLabel(mvCoin)} price, ${fmtPx(pricePts[0][1])} → ${fmtPx(pricePts.at(-1)[1])}</div>${lineSvg(pricePts, { zero: false, tone: 'plain' })}</div>` : ''}
+    <div class="stage tablewrap" style="margin-top:12px"><table>
+      <tr><th style="text-align:left">App</th><th style="width:34%">Long share over time</th><th>Start</th><th>Now</th><th style="text-align:left">Flips</th></tr>
+      ${shiftRows.map(({ a, pts, flips, first, last }) => `<tr><td style="text-align:left">${nm(a.id, a.name)}</td>
+        <td>${pts.length > 1 ? lineSvg(pts.map(([t, v]) => [t, v - 0.5]), { zero: true, tone: 'ls' }) : '<span style="color:var(--dim)">-</span>'}</td>
+        <td>${first != null ? pct(first) : '-'}</td><td><b>${last != null ? pct(last) : '-'}</b></td>
+        <td style="text-align:left">${flips.length ? flips.slice(-2).map(([t, p, q]) => `<div class="flip">${fmtT(t, mvRange !== '4h' && mvRange !== '1d')}: <b class="${q === 'bullish' ? 'g' : q === 'bearish' ? 'rd' : ''}">${q}</b></div>`).join('') : `<span class="flip">Stayed ${last != null ? mood(last) : '-'}</span>`}</td></tr>`).join('')}
+    </table></div>
+    <p class="note" style="margin-top:10px">Long share of ${coinNote} held by each app's read wallets, from the snapshot taken every refresh (${(D.history || []).length} so far, the first on ${D.history?.[0] ? fmtT(Date.parse(D.history[0].t), true) : '-'}). Bullish is 55%+ long, bearish 45% or less. The longer the site runs, the further back this goes.</p>`;
+
+  // Lists
+  const listRows = (rows, kind) => rows.length ? `<div class="stage tablewrap"><table>
+    <tr><th>#</th><th style="text-align:left">Trader</th><th>Size</th><th>Entry</th><th>vs now</th><th>Open PnL</th></tr>
+    ${rows.slice(0, 20).map((r, i) => `<tr><td>${i + 1}</td>
+      <td style="text-align:left"><a class="addr" href="https://hyperdash.com/address/${esc(r.a)}" target="_blank" rel="noopener">${r.name ? esc(r.name) : short(r.a)}</a><span class="sm">${esc(appName(r.app))}${r.lev ? ' · ' + r.lev + 'x' : ''}</span></td>
+      <td class="${r.side > 0 ? 'g' : 'rd'}"><b>${r.side > 0 ? 'Long' : 'Short'} ${money(r.v)}</b></td>
+      <td>${fmtPx(r.entry)}</td><td class="pl">${r.entry ? ((r.entry / m.mark - 1) * 100 >= 0 ? '+' : '') + ((r.entry / m.mark - 1) * 100).toFixed(1) + '%' : '-'}</td>
+      <td class="${gl(r.upnl)}"><b>${money(r.upnl, true)}</b></td></tr>`).join('')}
+    </table></div>` : '<div class="empty">Nobody here for this coin and app.</div>';
+  const lists = { calls: [`Called it: shorts in profit`, calls, 'Shorts sitting on the biggest open profit. They were short before price came down.'],
+    knives: [`Knife catchers: longs opened below ${fmtPx(m.prev)}`, knives, `Biggest longs with an entry under where ${coinLabel(mvCoin)} was 24 hours ago, so they bought on the way down.`],
+    bag: ['Underwater longs', bag, 'Longs with the biggest open loss right now.'] };
+  const [lt, lrows, lnote] = lists[mvList];
+
+  // Entry map
+  const E = mvApp === 'ALL' ? m.entry.all : m.entry.apps[mvApp];
+  let entry = '<div class="empty">No entries for this app.</div>';
+  if (E) {
+    const B = D.entryBin, max = Math.max(1, ...E.long, ...E.short);
+    entry = `<div class="stage"><div class="liq">${E.long.map((l, i) => {
+      const sh = E.short[i], off = i - B, px = m.mark * (1 + off / 100);
+      return (off === 0 ? '<span class="now" title="Price now"></span>' : '') + `<div class="b" title="Entry ${off > 0 ? '+' : ''}${off}% (~${fmtPx(px)}): ${money(l)} long, ${money(sh)} short">
+        ${sh ? `<i style="height:${(sh / max) * 100}%;background:var(--short)"></i>` : ''}${l ? `<i style="height:${(l / max) * 100}%;background:var(--long)"></i>` : ''}</div>`;
+    }).join('')}</div><div class="liqaxis"><span>${fmtPx(m.mark * (1 - B / 100))} or lower</span><span>Price now ${fmtPx(m.mark)}</span><span>${fmtPx(m.mark * (1 + B / 100))} or higher</span></div></div>`;
+  }
+
+  // PnL cards
+  const ex = D.exchanges?.list || [];
+  const hlP = sumPnl(D.apps.map((a) => a.pnl));
+  const cards = [
+    ...D.apps.filter((a) => appOk(a.id) && a.pnl).map((a) => ({ id: a.id, name: a.name, p: a.pnl })),
+    ...(mvApp === 'ALL' ? [{ id: 'hyperliquid', name: 'Hyperliquid apps', p: hlP && { ...hlP, label: 'Sum of the apps above' } }, ...ex.filter((e) => e.pnl).map((e) => ({ id: e.id, name: e.name, p: e.pnl }))] : []),
+  ].filter((c) => c.p).map((c) => {
+    const w = pnlWindow(c.p, mvRange), ch = w ? w.at(-1)[1] : null;
+    return { ...c, w, ch };
+  }).sort((x, y) => (y.ch ?? -Infinity) - (x.ch ?? -Infinity));
+  const pnl = `<h2>PnL over ${mvRange === 'all' ? 'all time' : 'the last ' + mvRange}</h2>
+    <div class="pnlgrid">${cards.map((c) => `<div class="stage pnlcard"><div class="who">${ico(c.id, c.name)}<div><div class="name">${esc(c.name)}</div><div class="lbl">${esc(c.p.label || '')}</div></div></div>
+      <div class="big ${gl(c.ch ?? 0)}">${c.ch != null ? money(c.ch, true) : '-'}</div>${lineSvg(c.w)}</div>`).join('')}</div>
+    <p class="note" style="margin-top:10px">App cards add up the account PnL (all trading on Hyperliquid, not only through the app) of each app's 20 biggest read wallets. Lighter shows its house pool (LLP), so it moves opposite to its traders. Papertrade shows all its traders together. Other exchanges publish no PnL history.</p>`;
+
+  return `${fngCard()}<div style="height:14px"></div><div class="stats">
+      <div class="stat"><span>${coinLabel(mvCoin)} now</span><b>${fmtPx(m.mark)}</b></div>
+      <div class="stat"><span>24h</span><b class="${gl(m.chg24)}">${m.chg24 >= 0 ? '+' : ''}${(m.chg24 * 100).toFixed(1)}%</b></div>
+      <div class="stat"><span>App crowd long</span><b>${pct(share(L, S))}</b></div>
+      <div class="stat"><span>Shorts' open profit</span><b class="gain">${money(tot(calls, 'upnl'), true)}</b></div>
+      <div class="stat"><span>Knife-catch longs</span><b>${money(tot(knives, 'v'))}</b></div>
+      <div class="stat"><span>Longs' open loss</span><b class="loss">${money(tot(bag, 'upnl'), true)}</b></div>
+    </div>
+    ${shifts}
+    <h2>${lt}</h2>
+    <div class="moves-tools" style="margin:-4px 0 12px"><div class="seg">${[['calls', 'Called it'], ['knives', 'Knife catchers'], ['bag', 'Underwater longs']].map(([k, l]) => `<button data-ml="${k}" class="${mvList === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="flip">${lnote}</span></div>
+    ${listRows(lrows, mvList)}
+    <h2>Where the crowd got in</h2>
+    <p class="note" style="margin:-4px 0 12px">Open ${coinLabel(mvCoin)} positions by entry price, longs in blue, shorts in orange. Left of the line opened below today's price, right of it opened higher.</p>
+    ${entry}
+    ${pnl}`;
+}
+
+// ---------- alerts: whale moves and positions close to liquidation
+let alCoin = 'ALL', alMin = 500_000, alApp = 'ALL';
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60e3); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : fmtT(t, true); };
+const sideWord = (s) => (s > 0 ? '<span class="g">long</span>' : '<span class="rd">short</span>');
+function alertCoinsAll() {
+  const t = {};
+  for (const e of D.whales || []) t[e.coin] = (t[e.coin] || 0) + e.v;
+  for (const r of D.nearLiq || []) t[r.coin] = (t[r.coin] || 0) + r.v;
+  return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([c]) => c);
+}
+function alertCoins() {
+  const t = {};
+  for (const e of D.whales || []) t[e.coin] = (t[e.coin] || 0) + e.v;
+  for (const r of D.nearLiq || []) t[r.coin] = (t[r.coin] || 0) + r.v;
+  return ['ALL', ...Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c]) => c)];
+}
+function viewAlerts() {
+  if (!D.nearLiq) return '<div class="empty">Alerts arrive with the next data run.</div>';
+  const appName = (id) => D.apps.find((a) => a.id === id)?.name || id;
+  const ok = (r) => (alCoin === 'ALL' || r.coin === alCoin) && (alApp === 'ALL' || r.app === alApp);
+  const trader = (r) => `<a class="addr" href="https://hyperdash.com/address/${esc(r.a)}" target="_blank" rel="noopener">${r.name ? esc(r.name) : short(r.a)}</a>`;
+  const W = (D.whales || []).filter((e) => ok(e) && Math.abs(e.delta) >= alMin);
+  const day = W.filter((e) => Date.now() - e.t < 864e5);
+  const sumBy = (rows, f) => rows.filter(f).reduce((s, e) => s + Math.abs(e.delta), 0);
+  const verb = { opened: 'Opened', closed: 'Closed', flipped: 'Flipped to', added: 'Added to', cut: 'Cut' };
+  const whales = !D.whaleSince ? '<div class="empty">Whale alerts start with the next hourly update: this one recorded everyone\'s positions to compare against.</div>'
+    : !W.length ? '<div class="empty">No whale moves that size yet. They show up after each hourly update.</div>'
+    : `<div class="stage tablewrap"><table>
+      <tr><th style="text-align:left">When</th><th style="text-align:left">Trader</th><th style="text-align:left">Move</th><th>Change</th><th>Position now</th></tr>
+      ${W.slice(0, 60).map((e) => `<tr><td style="text-align:left;color:var(--muted)">${ago(e.t)}</td>
+        <td style="text-align:left">${trader(e)}<span class="sm">${esc(appName(e.app))}</span></td>
+        <td style="text-align:left"><b>${verb[e.kind]} ${sideWord(e.side)}</b> ${coinLabel(e.coin)}</td>
+        <td><b>${money(e.delta, true)}</b></td><td>${e.kind === 'closed' ? '<span style="color:var(--dim)">flat</span>' : money(e.v)}</td></tr>`).join('')}
+    </table></div>`;
+  const N = (D.nearLiq || []).filter(ok);
+  const within = (side, d) => N.filter((r) => r.side === side && r.dist <= d).reduce((s, r) => s + r.v, 0);
+  const liqRows = [...N].sort((a, b) => a.dist - b.dist).slice(0, 40);
+  const liq = liqRows.length ? `<div class="stage tablewrap"><table>
+      <tr><th style="text-align:left">Trader</th><th style="text-align:left">Position</th><th>Liq price</th><th>Distance</th><th>Open PnL</th></tr>
+      ${liqRows.map((r) => `<tr><td style="text-align:left">${trader(r)}<span class="sm">${esc(appName(r.app))}${r.lev ? ' · ' + r.lev + 'x' : ''}</span></td>
+        <td style="text-align:left"><b class="${r.side > 0 ? 'g' : 'rd'}">${r.side > 0 ? 'Long' : 'Short'} ${money(r.v)}</b> ${coinLabel(r.coin)}</td>
+        <td>${fmtPx(r.liq)}</td>
+        <td class="${r.dist <= 0.01 ? 'loss' : ''}"><b>${(r.dist * 100).toFixed(1)}%</b> ${r.side > 0 ? 'down' : 'up'}</td>
+        <td class="${gl(r.upnl)}">${money(r.upnl, true)}</td></tr>`).join('')}
+    </table></div>` : '<div class="empty">Nobody that close to liquidation here.</div>';
+  return `<div class="stats">
+      <div class="stat"><span>Whale moves 24h</span><b>${day.length}</b></div>
+      <div class="stat"><span>New longs 24h</span><b class="g">${money(sumBy(day, (e) => e.side > 0 && ['opened', 'added', 'flipped'].includes(e.kind)))}</b></div>
+      <div class="stat"><span>New shorts 24h</span><b class="rd">${money(sumBy(day, (e) => e.side < 0 && ['opened', 'added', 'flipped'].includes(e.kind)))}</b></div>
+      <div class="stat"><span>Longs within 2% of liq</span><b class="loss">${money(within(1, 0.02))}</b></div>
+      <div class="stat"><span>Shorts within 2% of liq</span><b class="loss">${money(within(-1, 0.02))}</b></div>
+    </div>
+    <h2>Whale alerts</h2>${whales}
+    <p class="note" style="margin-top:10px">Positions opened, closed, flipped or changed by ${money(alMin)}+ between hourly updates, for the wallets read each time. Size changes are measured at today's price, so a price move alone never counts.</p>
+    <h2>Close to liquidation</h2>${liq}
+    <p class="note" style="margin-top:10px">Positions of $10K+ within 5% of their liquidation price, closest first. Distance is how far price has to move (down for longs, up for shorts).</p>`;
+}
+
+// ---------- app detail
+let sheetAll = false;
+function sheetHead(a) {
+  const s = share(a.long, a.short), [label, cls, arrow] = sentiment(s), d = dayPnl(a);
+  const big = Object.entries(a.byCoin).filter(([, v]) => v.long + v.short >= 1e5).sort((x, y) => (y[1].long + y[1].short) - (x[1].long + x[1].short));
+  const lean = (side) => big.filter(([, v]) => side > 0 ? share(v.long, v.short) >= 0.65 : share(v.long, v.short) <= 0.35).slice(0, 3).map(([c]) => c.split(':').pop());
+  const L = lean(1), S = lean(-1);
+  const line = [L.length ? `Long <b class="g">${esc(L.join(', '))}</b>` : '', S.length ? `short <b class="rd">${esc(S.join(', '))}</b>` : ''].filter(Boolean).join(', ');
+  const num = (k, v, c = '') => `<div class="hnum"><span>${k}</span><b class="${c}">${v}</b></div>`;
+  return `<div class="who">${ico(a.id, a.name)}<div><div class="name">${esc(a.name)}</div><div class="site">${esc(a.site)}</div></div></div>
+    <div class="hlean"><span class="tag ${cls}" style="margin:0">${label} ${arrow}</span>${line ? `<span class="hline">${line.charAt(0).toUpperCase() + line.slice(1)}</span>` : ''}</div>
+    <div class="hbar"><div class="lsbar"><i style="width:${s * 100}%;background:var(--long)"></i><i style="flex:1;background:var(--short)"></i></div>
+      <div class="nums"><div><b class="g">${money(a.long)}</b><span>LONG · ${a.longWallets} wallets</span></div><div class="r"><b class="rd">${money(a.short)}</b><span>SHORT · ${a.shortWallets} wallets</span></div></div></div>
+    <div class="hnums">
+      ${num('Open PnL', money(a.upnl, true), gl(a.upnl))}
+      ${d ? num('PnL today', money(d.pnl, true), gl(d.pnl)) : ''}
+      ${a.fees != null ? num(`Realized ${D.windowDays}d`, money(a.realized || 0, true), gl(a.realized || 0)) : ''}
+      ${a.fees != null ? num(`App earned ${D.windowDays}d`, money(a.fees) + estTag(a), 'earn') : ''}
+      ${a.live ? num('Volume 24h', money(a.live.vol)) : ''}
+      ${a.live ? num('Net buying 24h', money(flow24(a).v, true), gl(flow24(a).v)) : ''}
+    </div>
+    <div class="hsub">${a.sampled.toLocaleString()} wallets read, ${pct(a.coverage)} of the app's volume${a.lev ? ` · avg leverage ${a.lev}x` : ''}${a.live ? ` · 24h volume from its top ${a.live.wallets} wallets, ${a.live.active} traded` : ''}</div>`;
+}
+function sheetCoins(a) {
+  const all = Object.entries(a.byCoin).filter(([, v]) => v.long + v.short >= 1).sort((x, y) => (y[1].long + y[1].short) - (x[1].long + x[1].short));
+  let mx = 1; const w = (v) => Math.sqrt(v / mx) * 100; // square-root scale so small coins still show
+  const z = (v, c) => v >= 1 ? `<span class="${c}">${money(v)}</span>` : '<span style="color:var(--dim)">-</span>';
+  const row = ([c, v]) => { const sh = share(v.long, v.short);
+    return `<tr><td style="text-align:left"><b>${coinLabel(c)}</b></td>
+      <td class="cbar"><div><i class="l" style="width:${w(v.long)}%"></i></div><div><i class="s" style="width:${w(v.short)}%"></i></div></td>
+      <td>${z(v.long, 'g')}</td><td>${z(v.short, 'rd')}</td>
+      <td class="${sh >= 0.5 ? 'g' : 'rd'}"><b>${pct(sh >= 0.5 ? sh : 1 - sh)}</b> <span class="sm" style="display:inline">${sh >= 0.5 ? 'long' : 'short'}</span></td></tr>`; };
+  const group = (title, rows) => { if (!rows.length) return '';
+    mx = Math.max(1, ...rows.map(([, v]) => Math.max(v.long, v.short)));
+    const shown = sheetAll ? rows : rows.slice(0, 10);
+    return `<h2 style="margin:18px 0 8px">${title} <span style="color:var(--dim);font-weight:400">${rows.length}</span></h2><div class="tablewrap"><table class="ctab">
+      <tr><th style="text-align:left">Coin</th><th class="cbar" style="text-align:left">Long / short size</th><th>Long</th><th>Short</th><th>Lean</th></tr>
+      ${shown.map(row).join('')}</table></div>${rows.length > shown.length ? `<button class="more" data-more>Show all ${rows.length}</button>` : ''}`; };
+  return group('Crypto', all.filter(([c]) => !c.includes(':'))) + group('Stocks, indexes and commodities', all.filter(([c]) => c.includes(':')));
+}
+function openApp(id, tab) { sheetApp = id; sheetTab = tab || 'coins'; sheetAll = false; renderSheet(); $('#detail').showModal(); }
+function renderSheet() {
+  const a = D.apps.find((x) => x.id === sheetApp);
+  let body = '';
+  if (sheetTab === 'coins') {
+    body = sheetCoins(a);
+  } else if (sheetTab === 'cohorts' && a.cohorts) {
+    body = ['pnl', 'size'].map((k) => `<h2>${k === 'pnl' ? 'By all-time PnL' : 'By account size'}</h2><div class="tablewrap"><table>
+      <tr><th>Cohort</th><th>Wallets</th><th>Long</th><th>Short</th><th>Long share</th></tr>
+      ${D.cohorts[k].map((c) => { const v = a.cohorts[k][c.id]; return `<tr><td><b>${esc(c.name)}</b><span class="sm">${esc(c.range)}</span></td><td>${v.wallets.toLocaleString()}</td><td class="g">${money(v.long)}</td><td class="rd">${money(v.short)}</td><td>${cell(v.long, v.short, 1)}</td></tr>`; }).join('')}
+    </table></div>`).join('');
+  } else if (sheetTab === 'activity' && a.daily) {
+    const mx = (k) => Math.max(1, ...a.daily.map((d) => Math.abs(d[k])));
+    const lab = (d) => d.d.slice(4, 6) + '/' + d.d.slice(6);
+    body = `<h2>Active wallets</h2><div class="days">${a.daily.map((d) => `<div><i style="height:${(d.wallets / mx('wallets')) * 80}%"></i>${d.wallets.toLocaleString()}<br>${lab(d)}</div>`).join('')}</div>
+      <h2>Volume</h2><div class="days">${a.daily.map((d) => `<div><i style="height:${(d.vol / mx('vol')) * 80}%;background:var(--gold)"></i>${money(d.vol)}<br>${lab(d)}</div>`).join('')}</div>
+      ${a.daily[0]?.fees != null ? `<h2>App earned</h2><div class="days">${a.daily.map((d) => `<div><i style="height:${(d.fees / mx('fees')) * 80}%;background:var(--peri)"></i>${money(d.fees)}<br>${lab(d)}</div>`).join('')}</div>
+      <h2>All users' realized PnL</h2><div class="days">${a.daily.map((d) => `<div><i style="height:${(Math.abs(d.pnl) / mx('pnl')) * 80}%;background:${d.pnl >= 0 ? 'var(--text-2)' : 'var(--dim)'}"></i>${money(d.pnl, true)}<br>${lab(d)}</div>`).join('')}</div>` : ''}
+      <h2>Net taker flow</h2><div class="days">${a.daily.map((d) => `<div><i style="height:${(Math.abs(d.net) / mx('net')) * 80}%;background:${d.net >= 0 ? 'var(--long)' : 'var(--short)'}"></i>${money(d.net, true)}<br>${lab(d)}</div>`).join('')}</div>
+      <div class="stats" style="margin-top:18px">
+        <div class="stat"><span>Avg leverage</span><b>${a.lev ?? '-'}x</b></div>
+        <div class="stat"><span>Longs liq at -5%</span><b class="g">${money(a.liq?.l5)}</b></div>
+        <div class="stat"><span>Longs liq at -10%</span><b class="g">${money(a.liq?.l10)}</b></div>
+        <div class="stat"><span>Shorts liq at +5%</span><b class="rd">${money(a.liq?.s5)}</b></div>
+        <div class="stat"><span>Shorts liq at +10%</span><b class="rd">${money(a.liq?.s10)}</b></div>
+        <div class="stat"><span>Win / lose ${D.windowDays}d</span><b><span class="g">${a.winners}</span> / <span class="rd">${a.losers}</span></b></div>
+      </div>`;
+  } else if (a.traders) {
+    body = `<h2>Best all-time</h2>${traderRows(a.traders.best, false)}<h2>Best ${D.windowDays}d on ${esc(a.name)}</h2>${traderRows(a.traders.hot, false)}${a.traders.worst.length ? `<h2>Rekt</h2>${traderRows(a.traders.worst, false)}` : ''}`;
+  }
+  $('#sheet').innerHTML = `<button class="icon-btn x" onclick="document.getElementById('detail').close()" aria-label="Close">✕</button>
+    ${sheetHead(a)}
+    <div class="seg">${[['coins', 'Coins'], ['cohorts', 'Cohorts'], ['traders', 'Top traders'], ['activity', 'Activity']].map(([k, l]) => `<button data-sheet="${k}" class="${sheetTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div style="margin-top:6px">${body}</div>`;
+}
+
+// ---------- shell
+const OLD = { flow: ['apps', () => { appMode = 'flow'; }], cohorts: ['traders', () => { traderMode = 'cohorts'; }] };
+let appMode = 'cards', traderMode = 'top';
+const SUBS = {
+  apps: 'Positions, PnL and fees for every Hyperliquid app, updated hourly.',
+  moves: 'Who called the move, who bought the dip, and when the mood flipped.',
+  alerts: 'Big positions opened or closed since the last update, and who is close to liquidation.',
+  coins: 'Winners vs the crowd, price, funding and how the crowd, the winners and the rekt are positioned.',
+  traders: 'The best and worst traders on each app, and how each group is positioned.',
+  exchanges: 'Hyperliquid next to Lighter, Variational, Jupiter, Papertrade and more.',
+  profit: 'What each app earns from its traders, and how those traders are doing.',
+};
+function topCoins() {
+  const oi = {};
+  for (const a of D.apps) for (const [c, v] of Object.entries(a.byCoin)) oi[c] = (oi[c] || 0) + v.long + v.short;
+  return ['ALL', ...Object.entries(oi).sort((p, q) => q[1] - p[1]).slice(0, 8).map(([c]) => c)];
+}
+const VIEWS = [['apps', 'Apps', 'var(--long)'], ['moves', 'Moves', 'var(--violet)'], ['alerts', 'Alerts', 'var(--loss)'], ['coins', 'Coins', 'var(--gold)'], ['traders', 'Traders', 'var(--peri)'], ['exchanges', 'Exchanges', 'var(--short)'], ['profit', 'Profit', 'var(--gain)']];
+// Stagger the cards, tiles and rows in, and count the big numbers up.
+// ---------- pulse: three live readings under the title
+function pulse() {
+  // 1. Volume through apps, last 7 published days, stacked by the 3 biggest apps
+  const days = [...new Set(D.apps.flatMap((a) => (a.daily || []).map((d) => d.d)))].sort();
+  const top = [...D.apps].sort((a, b) => b.volume - a.volume).slice(0, 3);
+  const cols = ['var(--long)', 'var(--gold)', 'var(--teal)'], restCol = 'rgba(150,156,170,.35)';
+  const col = days.map((d) => { const parts = top.map((a) => a.daily?.find((x) => x.d === d)?.vol || 0);
+    const all = D.apps.reduce((t, a) => t + (a.daily?.find((x) => x.d === d)?.vol || 0), 0); return { d, parts, rest: all - parts.reduce((t, v) => t + v, 0), all }; });
+  const vmx = Math.max(1, ...col.map((c) => c.all)), vTot = col.reduce((t, c) => t + c.all, 0), last = col.at(-1);
+  const vol = `<div class="pbox"><span class="pk">App volume, ${days.length} days</span><b class="pv">${money(vTot)}${D.gapDays ? '<sup class="est" title="Some days are scaled up from half-day files">est.</sup>' : ''}</b>
+    <span class="pd">${last ? money(last.all) + ' on ' + last.d.slice(4, 6) + '/' + last.d.slice(6) : ''}</span>
+    <div class="pcols">${col.map((c) => `<div class="pcol" title="${c.d.slice(4, 6)}/${c.d.slice(6)}: ${money(c.all)}${D.coverage?.[c.d] < 23 ? ` (est., file covers ${D.coverage[c.d]}h)` : ''}" style="height:${(c.all / vmx) * 100}%">${c.parts.map((v, i) => `<i style="flex:${v};background:${cols[i]}"></i>`).join('')}<i style="flex:${c.rest};background:${restCol}"></i></div>`).join('')}</div>
+    <div class="pdays">${col.map((c) => `<span>${new Date(Date.UTC(+c.d.slice(0, 4), +c.d.slice(4, 6) - 1, +c.d.slice(6))).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>`).join('')}</div>
+    <div class="pleg">${top.map((a, i) => `<span><i style="background:${cols[i]}"></i>${esc(a.name)} <b>${pct(col.reduce((t, c) => t + c.parts[i], 0) / (vTot || 1))}</b></span>`).join('')}<span><i style="background:${restCol}"></i>Other ${D.apps.length - 3}</span></div></div>`;
+  // 2. Crowd long share over the hourly snapshots
+  let L = 0, S = 0; for (const a of D.apps) { L += a.long; S += a.short; }
+  const sh = share(L, S);
+  const pts = (D.history || []).map((h) => { let l = 0, s2 = 0; for (const v of Object.values(h.apps || {})) { l += v[0]; s2 += v[1]; } return [Date.parse(h.t), (l + s2 ? l / (l + s2) : 0.5) - 0.5]; });
+  const first = pts[0] ? pts[0][1] + 0.5 : sh;
+  let chart = '<div class="empty" style="padding:22px 0">Builds up hourly</div>';
+  if (pts.length > 1) {
+    const ys = pts.map(([, y]) => y + 0.5), lo = Math.min(...ys) - 0.01, hi = Math.max(...ys) + 0.01, t0 = pts[0][0], t1 = pts.at(-1)[0];
+    const X = (t) => ((t - t0) / (t1 - t0 || 1)) * 300, Y = (v) => 4 + (1 - (v - lo) / (hi - lo || 1)) * 56;
+    const d = pts.map(([t, y], i) => `${i ? 'L' : 'M'}${X(t).toFixed(1)},${Y(y + 0.5).toFixed(1)}`).join('');
+    chart = `<div class="lsch"><svg viewBox="0 0 300 64" preserveAspectRatio="none">
+        <line x1="0" x2="300" y1="${Y(hi - 0.01)}" y2="${Y(hi - 0.01)}" stroke="var(--hair)" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>
+        <line x1="0" x2="300" y1="${Y(lo + 0.01)}" y2="${Y(lo + 0.01)}" stroke="var(--hair)" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>
+        <path class="draw" pathLength="1" d="${d}" fill="none" stroke="var(--long)" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+      <span class="ly" style="top:${(Y(hi - 0.01) / 64) * 100}%">${pct(hi - 0.01)}</span><span class="ly" style="top:${(Y(lo + 0.01) / 64) * 100}%">${pct(lo + 0.01)}</span>
+      <i class="ldot" style="top:${(Y(ys.at(-1)) / 64) * 100}%"></i></div>
+      <div class="lx"><span>${fmtT(t0, true)}</span><span>Now</span></div>`;
+  }
+  const ls = `<div class="pbox"><span class="pk">Crowd long share</span><b class="pv">${pct(sh)} <small style="font-size:15px;color:var(--muted);font-weight:400">long</small></b>
+    <span class="pd">${pts.length > 1 ? `${sh - first >= 0 ? '+' : ''}${Math.round((sh - first) * 100)} pts since ${fmtT(pts[0][0], true)}` : ''}</span>
+    ${chart}
+    <div class="lsplit"><i style="width:${sh * 100}%;background:var(--long)"></i><i style="flex:1;background:var(--short)"></i></div>
+    <div class="pleg" style="justify-content:space-between"><span><i style="background:var(--long)"></i>Long ${money(L)}</span><span><i style="background:var(--short)"></i>Short ${money(S)}</span></div></div>`;
+  // 3. Everyone's PnL today: net, plus the biggest movers as split bars
+  const rows = [...D.apps.map((a) => ({ id: a.id, name: a.name, d: dayPnl(a) })), ...(D.exchanges?.list || []).map((e) => ({ id: e.id, name: e.name, d: dayPnl(e) }))].filter((r) => r.d);
+  const net = rows.reduce((t, r) => t + r.d.pnl, 0), up = rows.reduce((t, r) => t + (r.d.up || 0), 0), dn = rows.reduce((t, r) => t + (r.d.dn || 0), 0);
+  const big = [...rows].sort((a, b) => Math.abs(b.d.pnl) - Math.abs(a.d.pnl)).slice(0, 4), pmx = Math.max(1, ...big.map((r) => Math.abs(r.d.pnl)));
+  const pnl = `<a class="pbox" href="#profit"><span class="pk">PnL today, all users</span><b class="pv ${gl(net)}">${rows.length ? money(net, true) : '-'}</b>
+    <span class="pd">${up + dn ? `<span class="gain">${up.toLocaleString()} up</span> · <span class="loss">${dn.toLocaleString()} down</span>` : 'last 24h'}</span>
+    <div class="pmov">${big.map((r) => `<div><span>${esc(r.name)}</span><div class="pdiv"><i style="${r.d.pnl >= 0 ? 'left' : 'right'}:50%;width:${(Math.abs(r.d.pnl) / pmx) * 50}%;background:var(--${r.d.pnl >= 0 ? 'gain' : 'loss'})"></i></div><b class="${gl(r.d.pnl)}">${money(r.d.pnl, true)}</b></div>`).join('')}</div></a>`;
+  return vol + ls + pnl;
+}
+
+// Long explanations fold into a small "How this works" toggle, one sentence per line.
+function foldNotes(root) {
+  for (const p of root.querySelectorAll('p.note')) {
+    const t = p.textContent.trim();
+    if (t.length < 140) continue;
+    const d = document.createElement('details'); d.className = 'how';
+    d.innerHTML = '<summary>' + (p.dataset.label || 'How this works') + '</summary><ul>' + t.split(/(?<=[.)])s+(?=[A-Z$])/).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+    p.replaceWith(d);
+  }
+}
+function animateIn() {
+  const root = $('#view');
+  root.querySelectorAll('.grid > *, .pnlgrid > *, .cohort-grid > *, .stats > *, .stage.tablewrap, h2, .stage.pxline, .liq').forEach((el, i) => { el.classList.add('in'); el.style.setProperty('--i', Math.min(i, 18)); });
+  root.querySelectorAll('tr').forEach((el, i) => { if (i < 40) { el.classList.add('in-row'); el.style.setProperty('--i', i); } });
+  root.querySelectorAll('.grid > .card').forEach((card, i) => card.querySelectorAll('.lsbar i, .mini i').forEach((b) => b.style.setProperty('--i', Math.min(i, 18))));
+  countUp(root.querySelectorAll('.stat b, .nums b, .pnlcard .big'));
+}
+function countUp(els) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const el of els) {
+    if (el.children.length) continue;
+    const m = el.textContent.match(/^([^\d]*)([\d,]+(?:\.\d+)?)(.*)$/);
+    if (!m) continue;
+    const [, pre, num, post] = m, target = Number(num.replace(/,/g, '')), dec = (num.split('.')[1] || '').length, comma = num.includes(',');
+    if (!target) continue;
+    const t0 = performance.now(), dur = 700;
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3), v = target * e;
+      el.textContent = pre + (comma ? v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec)) + post;
+      if (k < 1) requestAnimationFrame(tick); else el.textContent = pre + num + post;
+    };
+    requestAnimationFrame(tick);
+  }
+}
+// Fear & Greed: red at fear, grey at neutral, green at greed.
+const fngColor = (v) => (v < 25 ? 'var(--loss)' : v < 45 ? 'var(--short)' : v <= 55 ? 'var(--muted)' : v < 75 ? 'var(--teal)' : 'var(--gain)');
+function fngChip() {
+  const el = $('#fng'), F = D?.fng;
+  if (!F?.length) { el.innerHTML = ''; return; }
+  const [, v, label] = F.at(-1), c = fngColor(v), y = F.at(-2)?.[1];
+  el.innerHTML = `<span class="fv" style="color:${c}">${v}</span>
+    <span class="ft"><small>Fear and Greed Index</small><span style="color:${c}">${esc(label)}</span>
+      <span class="fm">${[10, 30, 50, 70, 90].map((z) => `<i style="background:${fngBand(z)}"></i>`).join('')}<em style="left:${Math.min(98, Math.max(2, v))}%"></em></span></span>`;
+  el.title = `Crypto Fear and Greed Index, CoinMarketCap: ${v} (${label})${y != null ? `, yesterday ${y}` : ''}. Click for the chart.`;
+}
+function fngCard() {
+  const cards = [[D.fng, 'CoinMarketCap', 'https://coinmarketcap.com/charts/fear-and-greed-index/']].filter(([F]) => F?.length);
+  return cards.length ? `<div class="fngpair">${cards.map(([F, src, url]) => fngOne(F, src, url)).join('')}</div>` : '';
+}
+// Fear and Greed Index chart: index line coloured by zone over Bitcoin's price and volume (CoinMarketCap data).
+let fngRange = 'all';
+const FNG_RANGES = [['30d', 30], ['1y', 365], ['all', 1e9]];
+const fngBand = (v) => v < 20 ? 'var(--loss)' : v < 40 ? 'var(--short)' : v < 60 ? 'var(--gold)' : v < 80 ? '#A9C27A' : 'var(--gain)';
+function fngOne(F, src, url) {
+  const [, v, label] = F.at(-1);
+  const back = (d) => F[F.length - 1 - d]?.[1];
+  const days = FNG_RANGES.find(([k]) => k === fngRange)[1];
+  const P = F.slice(-days), n = P.length, W = 1000, H = 300;
+  const x = (i) => (n > 1 ? (i / (n - 1)) * W : 0), yF = (f) => (1 - f / 100) * H;
+  const px = P.map((r) => Number(r[3]) || null), vol = P.map((r) => Number(r[4]) || 0);
+  const ok = px.filter(Boolean), pHi = Math.max(...ok, 1), step = pHi > 1e5 ? 3e4 : pHi > 4e4 ? 2e4 : 1e4, top = Math.ceil(pHi / step) * step;
+  const yP = (pp) => (1 - pp / top) * H, vHi = Math.max(...vol, 1);
+  // index line, one polyline per run of the same zone
+  const runs = [];
+  P.forEach((r, i) => { const c = fngBand(r[1]), pt = x(i).toFixed(1) + ',' + yF(r[1]).toFixed(1), lr = runs.at(-1);
+    if (!lr || lr.c !== c) runs.push({ c, pts: lr ? [lr.pts.at(-1), pt] : [pt] }); else lr.pts.push(pt); });
+  const line = runs.map((r) => `<polyline points="${r.pts.join(' ')}" fill="none" stroke="${r.c}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
+  const price = `<polyline points="${px.map((pp, i) => pp ? x(i).toFixed(1) + ',' + yP(pp).toFixed(1) : '').filter(Boolean).join(' ')}" fill="none" stroke="var(--dim)" stroke-width="1.3" vector-effect="non-scaling-stroke"/>`;
+  const bw = Math.max(0.6, W / n * 0.7);
+  const bars = `<path d="${vol.map((vv, i) => `M${x(i).toFixed(1)} ${H}v-${((vv / vHi) * H * 0.16).toFixed(1)}`).join('')}" stroke="var(--dim)" stroke-opacity=".35" stroke-width="${bw.toFixed(2)}"/>`;
+  const grid = [20, 40, 60, 80].map((g) => `<line x1="0" x2="${W}" y1="${yF(g)}" y2="${yF(g)}" stroke="var(--hair)" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>`).join('');
+  const zones = `<rect x="0" y="0" width="${W}" height="${yF(80)}" fill="var(--gain)" fill-opacity=".07"/><rect x="0" y="${yF(20)}" width="${W}" height="${H - yF(20)}" fill="var(--loss)" fill-opacity=".07"/>`;
+  // x labels: months (year at January) for long ranges, days for 30d
+  const xl = []; let last = '';
+  P.forEach((r, i) => { const d = new Date(r[0]);
+    const k = days <= 30 ? (d.getDate() % 7 === 1 ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '') : (d.getMonth() % (days > 400 ? 3 : 1) === 0 ? (d.getMonth() === 0 ? String(d.getFullYear()) : d.toLocaleDateString('en-US', { month: 'short' })) : '');
+    const key = d.getFullYear() + '-' + d.getMonth() + (days <= 30 ? '-' + d.getDate() : '');
+    if (k && key !== last && i > n * 0.02 && i < n * 0.97) { xl.push([i / (n - 1), k]); last = key; } });
+  const yl = (arr, side) => arr.map(([val, t]) => `<span style="top:${(t * 100).toFixed(2)}%;${side}:0">${val}</span>`).join('');
+  const pLab = Array.from({ length: Math.round(top / step) + 1 }, (_, k) => [k * step >= 1e3 ? k * step / 1e3 + 'K' : k * step, 1 - (k * step) / top]);
+  const fLab = [0, 20, 40, 60, 80, 100].map((f) => [f, 1 - f / 100]);
+  return `<div class="stage fngcard">
+      <div class="dial" style="--v:${v};--c:${fngColor(v)}"><b style="color:${fngColor(v)}">${v}</b></div>
+      <div><div style="font-family:var(--head);font-size:20px;font-weight:600">Fear and Greed Index</div><div style="color:${fngColor(v)};font-size:14px;margin-top:2px">${esc(label)}</div>
+        <div class="past">${[[1, 'Yesterday'], [7, 'Last week'], [30, 'Last month']].map(([d, l]) => back(d) != null ? `<span>${l} <b style="color:${fngColor(back(d))}">${back(d)}</b></span>` : '').join('')}</div></div>
+      <div class="fngfull">
+        <div class="fnghead"><div class="fleg"><span><i style="background:var(--gold)"></i>Fear and Greed Index</span><span><i style="background:var(--dim)"></i>Bitcoin price</span><span><i style="background:var(--dim);opacity:.4"></i>Bitcoin volume</span></div>
+          <div class="seg">${FNG_RANGES.map(([k]) => `<button data-fr="${k}" class="${fngRange === k ? 'on' : ''}">${k === 'all' ? 'All' : k}</button>`).join('')}</div></div>
+        <div class="fngplot" data-fngn="${n}">
+          <div class="ax l">${yl(pLab, 'left')}</div>
+          <div class="pl"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${zones}${grid}${bars}${price}${line}</svg>
+            <span class="zl" style="top:${yF(90) / H * 100}%">Extreme greed</span><span class="zl" style="top:${yF(10) / H * 100}%">Extreme fear</span>
+            <i class="now" style="top:${yF(v) / H * 100}%;background:${fngColor(v)}">${v}</i>
+            <div class="tip" hidden></div></div>
+          <div class="ax r">${yl(fLab, 'right')}</div>
+          <div class="xax">${xl.map(([f, k]) => `<span style="left:${(f * 100).toFixed(2)}%">${k}</span>`).join('')}</div>
+        </div>
+        <div style="color:var(--dim);font-size:11.5px;margin-top:6px">Daily. Source <a href="${url}" target="_blank" rel="noopener" style="color:inherit">${src}</a></div>
+      </div>
+    </div>`;
+}
+// hover readout
+document.addEventListener('pointermove', (e) => {
+  const pl = e.target.closest?.('.fngplot .pl'); if (!pl) { document.querySelectorAll('.fngplot .tip').forEach((t) => (t.hidden = true)); return; }
+  const F = D.fng, days = FNG_RANGES.find(([k]) => k === fngRange)[1], P = F.slice(-days), rc = pl.getBoundingClientRect();
+  const f = Math.min(1, Math.max(0, (e.clientX - rc.left) / rc.width)), r = P[Math.round(f * (P.length - 1))], tip = pl.querySelector('.tip');
+  if (!r) return;
+  tip.hidden = false; tip.style.left = Math.min(rc.width - 150, Math.max(0, f * rc.width - 75)) + 'px';
+  tip.innerHTML = `<b>${new Date(r[0]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</b><span>Index <b style="color:${fngColor(r[1])}">${r[1]}</b> ${esc(r[2])}</span>${r[3] ? `<span>BTC $${Math.round(r[3]).toLocaleString()}</span>` : ''}`;
+});
+function liveChip() {
+  if (!D) return;
+  const mins = Math.round((Date.now() - Date.parse(D.generatedAt)) / 60e3);
+  const el = $('#live');
+  el.classList.toggle('stale', mins > 90);
+  el.querySelector('span').textContent = mins < 1 ? 'Updated just now' : mins < 60 ? `Updated ${mins} min ago` : `Updated ${Math.round(mins / 60)}h ago`;
+}
+setInterval(liveChip, 30e3);
+// Pick up a new data run without a reload.
+setInterval(async () => {
+  try {
+    const d = await (await fetch('data.json?' + Date.now())).json();
+    if (D && d.generatedAt !== D.generatedAt) { D = prep(d); render(); }
+  } catch {}
+}, 5 * 60e3);
+addEventListener('hashchange', () => { const v = location.hash.slice(1) || 'apps'; if (v !== view) { view = v; render(); } });
+
+function render() {
+  if (OLD[view]) { const [v, f] = OLD[view]; f(); view = v; }
+  if (!VIEWS.some(([k]) => k === view)) view = 'apps';
+  $('#sub').textContent = SUBS[view];
+  const L = D.apps.reduce((s, a) => s + a.long, 0), S = D.apps.reduce((s, a) => s + a.short, 0);
+  const chips = { apps: `${D.apps.length}`, exchanges: `${1 + (D.exchanges?.list?.length || 0)}`, traders: pct(share(L, S)) + ' L' };
+  $('#pillars').innerHTML = VIEWS.map(([k, l, c]) => `<button class="pillar ${k === view ? 'on' : ''}" data-view="${k}"><i class="pdot" style="background:${c}"></i>${l}${chips[k] ? ` <span class="tchip">${chips[k]}</span>` : ''}</button>`).join('');
+
+
+  const coinList = view === 'exchanges' ? ['ALL', 'BTC', 'ETH', 'SOL', 'HYPE', 'XRP', 'DOGE'] : topCoins();
+  if (!coinList.includes(coin)) coin = 'ALL';
+  const coinsBar = `<div class="coins">${coinList.map((c) => `<button class="${c === coin ? 'on' : ''}" data-coin="${esc(c)}">${c === 'ALL' ? 'All coins' : coinLabel(c)}</button>`).join('')}</div>`;
+  let tools = '';
+  const mode = (key, cur, opts) => `<div class="seg">${opts.map(([k, l]) => `<button data-${key}="${k}" class="${cur === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (view === 'apps') tools = mode('am', appMode, [['cards', 'Cards'], ['flow', '24h flow']]) + coinsBar + (appMode === 'flow' ? '' : `<select id="sort">${[['oi', 'Open interest'], ['long', 'Most long'], ['short', 'Most short'], ['wallets', 'Wallets'], ['volume', `${D.windowDays}d volume`], ['pnl', `Realized ${D.windowDays}d`], ['fees', `App earned ${D.windowDays}d`], ['today', 'Most profitable']].map(([v, l]) => `<option value="${v}" ${v === sortBy ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select>`);
+  if (view === 'exchanges') tools = coinsBar;
+  if (view === 'coins') { const every = coinUniverse(); tools = `<select id="cpick"><option value="TOP" ${coinPick === 'TOP' ? 'selected' : ''}>Top 20 coins</option><option value="ALL" ${coinPick === 'ALL' ? 'selected' : ''}>All ${every.length} coins</option>${every.map(([c]) => `<option value="${esc(c)}" ${c === coinPick ? 'selected' : ''}>${esc(c.split(':').pop())}${c.includes(':') ? ' (' + esc(c.split(':')[0]) + ')' : ''}</option>`).join('')}</select>`; }
+  if (view === 'traders' && traderMode === 'cohorts') tools = mode('tm', traderMode, [['top', 'Top traders'], ['cohorts', 'Cohorts']]) + `<div class="seg">${[['pnl', 'All-time PnL'], ['size', 'Account size']].map(([k, l]) => `<button data-ck="${k}" class="${cohortKind === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (view === 'traders' && traderMode === 'top') tools = mode('tm', traderMode, [['top', 'Top traders'], ['cohorts', 'Cohorts']]) + `<select id="tsort">${TSORT().filter(([k]) => k !== 'today' || D.apps[0]?.traders?.today).map(([k, l]) => `<option value="${k}" ${traderList === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select>
+    <select id="tapp"><option value="ALL">All apps</option>${D.apps.map((a) => `<option value="${a.id}" ${a.id === traderApp ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`;
+  if (view === 'moves') tools = `<div class="moves-tools"><div class="coins">${Object.keys(D.moves || {}).map((c) => `<button class="${c === mvCoin ? 'on' : ''}" data-mc="${esc(c)}">${coinLabel(c)}</button>`).join('')}</div>
+    <div class="seg">${[['4h', '4h'], ['1d', '1d'], ['1w', '1w'], ['all', 'All']].map(([k, l]) => `<button data-mr="${k}" class="${mvRange === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <select id="mapp"><option value="ALL">All apps</option>${D.apps.map((a) => `<option value="${a.id}" ${a.id === mvApp ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`;
+  if (view === 'alerts') {
+    const ac = alertCoins(), more = alertCoinsAll().filter((c) => !ac.includes(c)); if (!ac.includes(alCoin) && !more.includes(alCoin)) alCoin = 'ALL';
+    tools = `<div class="coins">${ac.map((c) => `<button class="${c === alCoin ? 'on' : ''}" data-ac="${esc(c)}">${c === 'ALL' ? 'All coins' : coinLabel(c)}</button>`).join('')}</div>
+      ${more.length ? `<select id="acoin" class="${more.includes(alCoin) ? 'on' : ''}"><option value="">More coins (${more.length})</option>${more.map((c) => `<option value="${esc(c)}" ${c === alCoin ? 'selected' : ''}>${esc(c.split(':').pop())}${c.includes(':') ? ' (' + esc(c.split(':')[0]) + ')' : ''}</option>`).join('')}</select>` : ''}
+      <div class="moves-tools"><select id="amin">${[[500e3, 'Moves $500K+'], [1e6, 'Moves $1M+'], [5e6, 'Moves $5M+']].map(([v, l]) => `<option value="${v}" ${v === alMin ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="aapp"><option value="ALL">All apps</option>${D.apps.map((a) => `<option value="${a.id}" ${a.id === alApp ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>`;
+  }
+  $('#tools').innerHTML = tools;
+
+  $('#view').innerHTML = { apps: appMode === 'flow' ? viewFlow : viewApps, coins: viewCoins, traders: traderMode === 'cohorts' ? viewCohorts : viewTraders, exchanges: viewExchanges, profit: viewProfit, moves: viewMoves, alerts: viewAlerts }[view]();
+  $('#sort') && ($('#sort').onchange = (e) => { sortBy = e.target.value; render(); });
+  $('#tapp') && ($('#tapp').onchange = (e) => { traderApp = e.target.value; render(); });
+  $('#tsort') && ($('#tsort').onchange = (e) => { traderList = e.target.value; render(); });
+  $('#mapp') && ($('#mapp').onchange = (e) => { mvApp = e.target.value; render(); });
+  $('#amin') && ($('#amin').onchange = (e) => { alMin = Number(e.target.value); render(); });
+  $('#aapp') && ($('#aapp').onchange = (e) => { alApp = e.target.value; render(); });
+  $('#acoin') && ($('#acoin').onchange = (e) => { alCoin = e.target.value || 'ALL'; render(); });
+  $('#cpick') && ($('#cpick').onchange = (e) => { coinPick = e.target.value; render(); });
+  foldNotes($('#view'));
+  if ($('#pulse').dataset.g !== D.generatedAt) { $('#pulse').innerHTML = pulse(); $('#pulse').dataset.g = D.generatedAt; }
+  animateIn();
+  liveChip();
+  fngChip();
+}
+
+document.addEventListener('click', (e) => {
+  const v = e.target.closest('[data-view]'); if (v) {
+    view = v.dataset.view; history.replaceState(null, '', '#' + view); render();
+    const top = $('.hero').offsetTop + $('.hero').offsetHeight + 4;
+    if (scrollY > top) scrollTo({ top, behavior: 'smooth' });
+    return;
+  }
+  const c = e.target.closest('[data-coin]'); if (c) { coin = c.dataset.coin; render(); return; }
+  const am = e.target.closest('[data-am]'); if (am) { appMode = am.dataset.am; render(); return; }
+  const tm = e.target.closest('[data-tm]'); if (tm) { traderMode = tm.dataset.tm; render(); return; }
+  const ck = e.target.closest('[data-ck]'); if (ck) { cohortKind = ck.dataset.ck; render(); return; }
+  const tl = e.target.closest('[data-tl]'); if (tl) { traderList = tl.dataset.tl; render(); return; }
+  const pw = e.target.closest('[data-pw]'); if (pw) { pnlWin = pw.dataset.pw; render(); return; }
+  const fr = e.target.closest('[data-fr]'); if (fr) { fngRange = fr.dataset.fr; render(); return; }
+  if (e.target.closest('[data-more]')) { sheetAll = true; renderSheet(); return; }
+  const st = e.target.closest('[data-sheet]'); if (st) { sheetTab = st.dataset.sheet; renderSheet(); return; }
+  const ac = e.target.closest('[data-ac]'); if (ac) { alCoin = ac.dataset.ac; render(); return; }
+  const mc = e.target.closest('[data-mc]'); if (mc) { mvCoin = mc.dataset.mc; render(); return; }
+  const mr = e.target.closest('[data-mr]'); if (mr) { mvRange = mr.dataset.mr; render(); return; }
+  const ml = e.target.closest('[data-ml]'); if (ml) { mvList = ml.dataset.ml; render(); return; }
+  const lq = e.target.closest('[data-liq]'); if (lq) { liqCoin = lq.dataset.liq; render(); return; }
+  const k = e.target.closest('[data-app]'); if (k) openApp(k.dataset.app, view === 'profit' ? 'activity' : null);
+  if (e.target.id === 'detail') $('#detail').close();
+});
+const theme = localStorage.getItem('flows-theme');
+if (theme) document.documentElement.dataset.theme = theme;
+$('#theme').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t; localStorage.setItem('flows-theme', t);
+};
+
+Promise.all([fetch('data.json?' + Date.now()).then((r) => r.json()), fetch('logos/index.json').then((r) => r.json()).catch(() => ({}))]).then(([d, logos]) => {
+  D = prep(d); LOGOS = Array.isArray(logos) ? Object.fromEntries(logos.map((id) => [id, id + '.png'])) : logos;
+  const t = new Date(d.generatedAt);
+  $('#note').innerHTML = '<p class="note" data-label="About the data">' + esc(`Positions as of ${t.toLocaleString()}. Wallets come from ${d.windowDays} days of builder-code fills, each counted once under the app it used most. Open positions are read for each app's top ${d.cap} wallets by volume plus every wallet worth $${(d.whaleAv || 1e5) / 1e3}K or more. Cohorts use Hyperliquid's public leaderboard. Card charts show net taker flow (buys minus sells), hourly.`) + '</p>' + sourcesHtml(); foldNotes($('#note'));
+  render();
+});
+</script>
+</body>
+</html>
